@@ -24,6 +24,7 @@
 | `ExploreCandidateFilter.java` | 탐색 후보 필터 — 스킵/신고(양방향 차단)/기매칭/요청중 제외 |
 | `AcquaintanceMatch.java` | 지인 차단 — 번호를 **한 형식으로 맞춘 뒤 HMAC 대조값**으로 비교(가입 경로마다 다른 암호문 문제), 내가 등록한 번호·내 번호를 등록한 사람 **양방향** 판정, 묶음 등록은 `INSERT IGNORE`(rollback-only 회피), 회원 여부 비노출 |
 | `AgeGapFill.java` | 나이 차 필터 — ±5살, 10명 미만이면 **나이가 가까운 순으로 ±10까지만** 채움, 모르면 남김, 휴면 채움보다 먼저 |
+| `ExploreCandidatePool.java` | 홈·탐색 후보 공용 묶음 — **보는 사람과 무관한 것(후보 전원·성격·방문일)만** 성별별 60초 공유, 보는 사람별 필터는 매 요청, 자정 넘으면 즉시 버림, 시간·날짜를 주입받아 만료를 테스트 |
 | `MbtiCompatibilityUtil.java` | 페르소나/MBTI 궁합 점수 계산 — 매칭·추천의 도메인 규칙 |
 | `FeedComment.java` | 커뮤니티 댓글 엔티티 — 2단계 고정, **상태 보존(soft delete)**, 카운터 컬럼 대신 원본 집계 |
 | `AttendanceStreakService.java` | 연속 출석 — **매번 세는 방식이 상한에서 얼어붙던 것**을 상태 저장으로 전환, `% 7`을 저장하지 않는 이유 |

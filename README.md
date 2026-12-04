@@ -217,7 +217,7 @@ Google Ads·TikTok 광고비를 매일 당겨와 베리 매출과 합쳐 **ROAS�
 
 문서: [`docs/ops/troubleshooting.md`](./docs/ops/troubleshooting.md)
 
-실서비스를 운영하며 진단·해결한 사례 33건을 정리했습니다. 예시:
+실서비스를 운영하며 진단·해결한 사례 34건을 정리했습니다. 예시:
 - **홈이 가끔 5초 넘게 멈춤** — 카드 한 줄을 위해 후보 수백 명의 페르소나 JSON 9칸(평균 10.8KB)을 통째로 읽고 있었음. 쓰는 칸만 조회해 데이터 −89%, 운영 5초 초과 하루 26.7 → 15~18건
 - **카카오 무응답에 로그인이 30초 뒤 500** — 공용 `RestTemplate` 대기 무제한 + 트랜잭션 안 외부 호출. 연결 3초·응답 10초, 광고 수집 배치도 「조회는 밖, 저장만 짧게」로 분리
 - **보낸 말이 AI 입력에 두 번** — `IDENTITY` 키는 `save()` 순간 INSERT 되어 같은 트랜잭션의 조회가 방금 저장한 메시지를 읽음(AI 에이전트 파이프라인이 찾아 고친 건)
@@ -253,7 +253,7 @@ Google Ads·TikTok 광고비를 매일 당겨와 베리 매출과 합쳐 **ROAS�
 - [`docs/design/ad-spend.md`](./docs/design/ad-spend.md) — 광고비 연동 설계
 
 **운영·인프라** — `docs/ops/`
-- [`docs/ops/troubleshooting.md`](./docs/ops/troubleshooting.md) — 실운영 트러블슈팅 33건
+- [`docs/ops/troubleshooting.md`](./docs/ops/troubleshooting.md) — 실운영 트러블슈팅 34건
 - [`docs/ops/pitfalls.md`](./docs/ops/pitfalls.md) — **실제로 밟은 함정** (프록시·플러시 시점·전 칼럼 UPDATE·락·ThreadLocal·`@Async`와 커밋 순서·`REQUIRES_NEW` 와 바깥 잠금·설정 변경의 영향 범위·지표 오염)
 - [`docs/ops/monitoring-infra.md`](./docs/ops/monitoring-infra.md) — **운영 모니터링 구축기** (사무실 PC 한 대 + Tailscale 사설망 + Grafana·Loki·Prometheus·Uptime Kuma, 수집기 push 구조, Spring 지표를 관리 포트로 분리, 밟은 함정 13가지, 스크린샷 포함)
 - [`docs/ops/shared-db-neighbor-query.md`](./docs/ops/shared-db-neighbor-query.md) — **공용 DB 이웃 서비스의 DELETE 분석** (우리 서비스 코드가 아닌 이웃 서비스 배치가 백업 잠금을 거쳐 공용 DB 쓰기를 멈춘 사례. 범위 조건 + LIMIT 에서 옵티마이저가 엉뚱한 인덱스를 고른 원리, 복합 인덱스를 `=` 로 타게 바꾼 수정안, 운영·로컬 재현 전후 측정)
