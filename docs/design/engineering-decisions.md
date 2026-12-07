@@ -1200,7 +1200,7 @@ int score = clamp(round(100 − avgDiff * SPREAD), 0, 100);   // 같은 4쌍이 
 
 코드를 따라가 보니 답은 「아무도 안 한다」였습니다.
 
-- `spring.threads.virtual.enabled: true` 를 켜면 `@Async` 는 풀이 아니라 `SimpleAsyncTaskExecutor` 로 돌고, 작업마다 가상 스레드를 새로 만듭니다. **동시 실행 개수에 상한이 없습니다.**
+- `@Async` 는 풀이 아니라 `SimpleAsyncTaskExecutor` 로 돌고, 작업마다 스레드를 새로 만듭니다. **동시 실행 개수에 상한이 없습니다.** (처음엔 「가상 스레드 설정을 켰으니 가상 스레드」라고 적었지만, 12/07 확인해 보니 실행기 빈이 여럿이라 Boot 기본 실행기가 물러나 있어 **플랫폼 스레드**였습니다 — [함정 C-8](../ops/pitfalls.md). 그날 `taskExecutor` 를 가상 스레드 실행기로 명시했습니다. 어느 쪽이든 상한이 없다는 결론은 같습니다.)
 - 따로 만든 실행기도 `Executors.newVirtualThreadPerTaskExecutor()` 라 마찬가지입니다.
 - 가입(페르소나 생성)·리포트·사진 점수처럼 AI 를 부르는 작업이 한꺼번에 몰리면, 그 수만큼 AI 공급사로 요청이 **동시에 그대로** 나갑니다.
 
