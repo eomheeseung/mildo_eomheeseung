@@ -58,6 +58,24 @@ DB 스키마 설계, 결제/재화 시스템, 본인인증·회원가입 게이�
 
 ---
 
+## 기술 핵심 — 주제별로 먼저 볼 곳
+
+문서가 기능 순서로 쌓여 있어, 백엔드 기술 주제별 입구를 따로 둡니다. 결정 = [`engineering-decisions`](./docs/design/engineering-decisions.md), 장애 = [`troubleshooting`](./docs/ops/troubleshooting.md), 함정 = [`pitfalls`](./docs/ops/pitfalls.md).
+
+| 주제 | 무엇을 했나 | 어디 |
+|---|---|---|
+| **트랜잭션 경계** | AI 호출(40초)이 트랜잭션 안에서 DB 커넥션을 붙잡던 것을 걷어냄(점유 22.5초 → 0초), 커밋 뒤에 보내기(`afterCommit`), `REQUIRES_NEW` 가 바깥 잠금을 기다리는 함정 | 결정 §3·§16·§18·§28, 장애 §18·§26, 함정 C |
+| **동시성·락** | 낙관적 락 + 재시도 없음 = 지급 유실 → 비관적 락으로 번복, 다중 락 순서 고정(데드락), 「없는 행은 잠글 수 없다」 | 결정 §5, 장애 §9, 함정 D-1 |
+| **멱등성** | 멱등을 코드 분기가 아니라 DB 제약으로 — 유니크·`INSERT IGNORE`·조건부 UPDATE 한 문장으로 「자격 차지」, 재가입 파밍을 막는 사람 단위 멱등키 | 결정 §4·§19·§24, 장애 §24·§27, 함정 D-2 |
+| **JPA 동작** | N+1(페치 조인·DTO 직접 조회), 쓰기 지연과 flush 시점, 전 칼럼 UPDATE 가 남의 칼럼을 덮음, IDENTITY 키와 `save()` 순서 | 함정 A·B, 장애 §27·§32 |
+| **비동기·가상 스레드** | 긴 AI 요청을 `202 + 상태 조회`로, 가상 스레드에서 사라진 동시 실행 상한을 세마포어로, 응답 대기 초과는 재시도 안 함, 외부 대기 시간 상한 | 결정 §1·§21·§34·§39, 장애 §21·§29 |
+| **성능·캐시** | 홈 응답 1.43초의 원인(버퍼 풀에서 밀려나는 후보 전원 조회) → 보는 사람과 무관한 것만 60초 공용 묶음, 카드 한 줄 때문에 후보 전원을 세던 5초 멈춤, 옵티마이저 비용 오판 분석 | 결정 §36, 장애 §28, [공용 DB 쿼리 분석](./docs/ops/shared-db-neighbor-query.md) |
+| **확장(스케일 아웃)** | 서버가 N대가 되면 깨지는 곳 전수 점검 — 스케줄러 중복 실행, 메모리 상태, 실시간 연결, 로컬 파일. DB 제약으로 막아 둔 곳은 그대로 안전 | [서버가 N대가 되면](./docs/ops/scale-out-readiness.md) |
+| **데이터 설계** | 매번 세지 않고 상태로 저장(연속 출석), 바뀌는 값은 자리표시로 저장하고 보여 줄 때 채움, 대조값(HMAC)·표시값 분리 | 결정 §13·§22·§32, 장애 §14 |
+| **안전한 변경** | 테스트 없는 코드는 특성화 테스트부터, 옛 앱 호환(필드는 추가만, 새 동작은 새 API·옵트인), 같은 테스트로 Java·코틀린 두 구현 검증 | 결정 §17·§31·§37·§38 |
+
+---
+
 ## 기술 스택
 
 | 구분 | 사용 기술 |
@@ -255,6 +273,7 @@ Google Ads·TikTok 광고비를 매일 당겨와 베리 매출과 합쳐 **ROAS�
 **운영·인프라** — `docs/ops/`
 - [`docs/ops/troubleshooting.md`](./docs/ops/troubleshooting.md) — 실운영 트러블슈팅 34건
 - [`docs/ops/pitfalls.md`](./docs/ops/pitfalls.md) — **실제로 밟은 함정** (프록시·플러시 시점·전 칼럼 UPDATE·락·ThreadLocal·`@Async`와 커밋 순서·`REQUIRES_NEW` 와 바깥 잠금·설정 변경의 영향 범위·지표 오염)
+- [`docs/ops/scale-out-readiness.md`](./docs/ops/scale-out-readiness.md) — **서버가 N대가 되면** (한 대라서 공짜로 얻던 것 — 실행 한 번·메모리 하나·디스크와 연결 하나 — 을 범주별로 전수 점검. DB 제약으로 막아 둔 곳은 N대에서도 안전, 「읽고 → 하고 → 표시」 스케줄러는 먼저 차지하는 방식으로, 틀려도 되는 캐시와 틀리면 안 되는 한도·상태를 나눔, 채팅 브로커 중계·SSE pub/sub·오브젝트 스토리지, 늘리는 날의 순서)
 - [`docs/ops/monitoring-infra.md`](./docs/ops/monitoring-infra.md) — **운영 모니터링 구축기** (사무실 PC 한 대 + Tailscale 사설망 + Grafana·Loki·Prometheus·Uptime Kuma, 수집기 push 구조, Spring 지표를 관리 포트로 분리, 밟은 함정 13가지, 스크린샷 포함)
 - [`docs/ops/shared-db-neighbor-query.md`](./docs/ops/shared-db-neighbor-query.md) — **공용 DB 이웃 서비스의 DELETE 분석** (우리 서비스 코드가 아닌 이웃 서비스 배치가 백업 잠금을 거쳐 공용 DB 쓰기를 멈춘 사례. 범위 조건 + LIMIT 에서 옵티마이저가 엉뚱한 인덱스를 고른 원리, 복합 인덱스를 `=` 로 타게 바꾼 수정안, 운영·로컬 재현 전후 측정)
 - [`docs/ops/rds-bluegreen-upgrade.md`](./docs/ops/rds-bluegreen-upgrade.md) — **AWS RDS MySQL 8.0 → 8.4 블루/그린 업그레이드** (사내 다른 프로젝트. EOL 확장 지원 자동 과금을 사용량 유형으로 찾아낸 경위, 인플레이스·블루/그린·이관 비교, 인증 플러그인·`lower_case_table_names` 사전 검증, 전환 전 그린 실계정 접속 확인, 다운타임 약 1분·앱 무변경, 스크린샷 포함)
