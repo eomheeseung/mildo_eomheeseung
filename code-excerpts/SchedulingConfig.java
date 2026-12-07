@@ -7,11 +7,12 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 /**
  * {@code @Scheduled} 가 쓸 스케줄러를 이름({@code taskScheduler})으로 못박는다(2026-12-07).
  *
- * <p><b>왜.</b> Boot 는 앱에 {@code TaskScheduler} 빈이 하나라도 있으면 기본 스케줄러를 만들지 않는다. 8/28 웹소켓 하트비트용
- * 스케줄러를 {@code @Bean} 으로 등록한 뒤로({@code WebSocketConfig}) 스케줄러 빈이 여럿(하트비트·STOMP 내부)이 됐고
- * {@code taskScheduler} 라는 이름이 없어, {@code @Scheduled} 처리기가 <b>스레드 1개짜리 기본 실행기</b>로 떨어졌다 — 오류도 경고도
- * 없이(운영 로그의 {@code pool-4-thread-1}). 약 25개 작업(밀도톡 AI 20초 틱·SSE 하트비트·이벤트·알림 묶음·새벽 배치)이 한 줄로 서서,
- * 하나가 오래 걸리면 뒤가 다 밀렸다. 12/07 홈 후보 묶음 교체(가끔 20~50초)를 1분마다 넣으면서 드러났다.</p>
+ * <p><b>왜.</b> {@code @Scheduled} 의 기본값은 사실상 「한 줄」이다. Boot 기본 스케줄러는 가상 스레드를 켜면
+ * {@code SimpleAsyncTaskScheduler}(fixedDelay 를 시간 재는 스레드 하나에서 실행), 끄면 풀 크기 1 이다. 게다가 웹소켓 하트비트용
+ * 스케줄러 빈을 등록한 뒤로 Boot 기본값은 아예 물러났고({@code @ConditionalOnMissingBean}), 스케줄러 빈이 여럿인데
+ * {@code taskScheduler} 이름이 없어 Framework 최후 수단인 <b>스레드 1개짜리 실행기</b>로 떨어졌다(로그 {@code pool-4-thread-1}).
+ * 어느 경로든 약 25개 작업(밀도톡 AI 20초 틱·SSE 하트비트·이벤트·알림 묶음·새벽 배치)이 한 줄로 서서, 하나가 오래 걸리면 뒤가 다
+ * 밀린다. 홈 후보 묶음 교체(가끔 20~50초)를 1분마다 넣으면서 드러났다.</p>
  *
  * <p><b>지금.</b> 스레드 {@value #POOL_SIZE}개짜리 풀 — 작업마다 빈 스레드를 잡아 돌아 서로 기다리지 않는다. 같은 작업은 겹쳐 돌지
  * 않는다(풀 스케줄러는 한 작업의 다음 실행을 앞 실행이 끝난 뒤에 잡는다). 대부분 몇 초 안에 끝나고 동시에 길게 도는 건 새벽 배치

@@ -59,7 +59,7 @@
 | 파일 | 무엇을 보나 |
 |---|---|
 | `ManagementPortSecurity.java` | 모니터링 지표 엔드포인트 — **관리 포트를 127.0.0.1 로 분리**하고, 보안 규칙을 경로가 아니라 **요청이 들어온 포트**로 갈라 설정이 빠지면 닫힌 쪽으로 실패하게 |
-| `SchedulingConfig.java` | `@Scheduled` 스케줄러를 **이름(`taskScheduler`)으로 명시** — 하트비트용 스케줄러 빈 하나 때문에 Boot 기본값이 물러나고 Spring 이 스레드 1개짜리 실행기로 떨어져 25개 작업이 줄 서던 것, 가상 스레드 스케줄러가 `fixedDelay` 를 한 스레드에서 돌리는 함정(함정 C-7) |
+| `SchedulingConfig.java` | `@Scheduled` 스케줄러를 **이름(`taskScheduler`)으로 명시** — 기본값이 사실상 한 줄이라 25개 작업이 스레드 하나에 줄 서던 것, 가상 스레드 스케줄러도 `fixedDelay` 는 한 스레드라 플랫폼 스레드 풀(8)을 고른 이유(함정 C-7) |
 | `monitoring/config.alloy` | 운영 서버 수집기 설정 — 로그 멀티라인 묶음·레벨 라벨, 서버 자원, Spring 지표를 사설망으로 **push** |
 
 ---
