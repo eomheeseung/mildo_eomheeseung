@@ -2,270 +2,434 @@
 
 문제: [`../problems/01-db-concurrency.md`](../problems/01-db-concurrency.md) · 근거: [DB 동시성 문서](../../docs/design/db-concurrency-and-index.md), [함정](../../docs/ops/pitfalls.md)
 
-각 답의 **꼭 들어갈 말**이 빠지면 틀린 것으로 칩니다. 표현은 달라도 됩니다.
+이름·문법은 달라도 됩니다. **「빠지면 틀린 것」** 이 다 지켜졌는지로 채점합니다.
 
 ---
 
-## 단원 1. 격리 수준과 갱신 분실
+## 단원 1. 갱신 분실 — 잔액 적립
 
-**1-1.**
-- 더티 리드: 남의 **커밋 안 된** 쓰기를 읽는다.
-- 반복 불가능 읽기: 같은 행을 두 번 읽었는데 그 사이 남의 커밋으로 **값이 바뀐다.**
-- 팬텀: 같은 조건으로 두 번 조회했는데 그 사이 남의 INSERT·DELETE 커밋으로 **행 수가 바뀐다.**
-- 차이: 반복 불가능은 **있던 행의 값**, 팬텀은 **행의 생김·사라짐**.
+### 1단계
 
-**1-2.** RC 는 **문장마다** 스냅샷을 새로 찍고, RR 은 **트랜잭션의 첫 읽기 때 한 번** 찍어 끝까지 같은 판을 본다.
-- 꼭 들어갈 말: 「문장마다」 vs 「트랜잭션에 한 번(첫 읽기)」
-
-**1-3.** REPEATABLE READ. 막지 못하는 것은 **갱신 분실**. 일반 SELECT 는 스냅샷(옛 판)을 읽지만 **UPDATE 는 최신 판에** 쓰기 때문에, 스냅샷 값으로 계산해 쓰면 남의 커밋을 덮어쓴다. 오류도 안 난다.
-- 꼭 들어갈 말: 「읽기는 스냅샷, 쓰기는 최신」, 「오류 없이 덮어씀」
-- 덧붙이면 좋은 것: PostgreSQL 은 같은 RR 에서 이 경우 직렬화 오류를 낸다 — DB 마다 다르다.
-
-**1-4.** 막히긴 하지만 비싸다. InnoDB SERIALIZABLE 은 **일반 SELECT 까지 공유 락 읽기**로 바꿔, MVCC 로 빼냈던 읽기가 락 경쟁에 다시 들어온다 → 대기·데드락이 늘고 처리량이 준다.
-그래서 수준을 통째로 올리지 않고 **위험한 경로에만** 잠금 읽기·조건부 UPDATE 를 쓴다.
-- 꼭 들어갈 말: 「일반 읽기도 잠김」, 「위험한 곳만 골라서」
-
-**1-5.** **13.** tx1 의 +2 가 사라진다(15 여야 함). 갱신 분실.
+```java
+@Lock(LockModeType.PESSIMISTIC_WRITE)                                   // ①
+...
+@Transactional                                                          // ②
+...
+TokenAccount account = tokenAccountRepository.findByUserIdForUpdate(userId).orElseThrow();   // ③
+```
 
 ### 2단계
 
 ```java
-@Lock(LockModeType.PESSIMISTIC_WRITE)                       // ①
-@Query("SELECT ta FROM TokenAccount ta WHERE ta.userId = :userId")
-Optional<TokenAccount> findByUserIdForUpdate(@Param("userId") Long userId);
+public interface TokenAccountRepository extends JpaRepository<TokenAccount, Long> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT ta FROM TokenAccount ta WHERE ta.userId = :userId")
+    Optional<TokenAccount> findByUserIdForUpdate(@Param("userId") Long userId);
+}
 
-@Transactional                                              // ②
+@Transactional
 public void earn(Long userId, long amount) {
-    TokenAccount account = tokenAccountRepository.findByUserIdForUpdate(userId)
-            .orElseThrow();                                 // ③
-    account.addFree(amount);                                // 변경 감지로 커밋 때 UPDATE
+    TokenAccount account = tokenAccountRepository.findByUserIdForUpdate(userId).orElseThrow();
+    account.addFree(amount);                          // 변경 감지 → 커밋 때 UPDATE
+}
+
+@Transactional
+public void spend(Long userId, long amount) {
+    TokenAccount account = tokenAccountRepository.findByUserIdForUpdate(userId).orElseThrow();
+    if (account.getBalance() < amount) {
+        throw new IllegalStateException("잔액 부족");
+    }
+    account.deduct(amount);
 }
 ```
 
-- ② 가 빠지면 틀림: 트랜잭션이 없으면 `FOR UPDATE` 락이 문장 끝에 바로 풀려 의미가 없다.
+### 3단계
 
-### 3단계 — 빠지면 틀린 것
+```java
+@Entity
+@Table(name = "token_account",
+       uniqueConstraints = @UniqueConstraint(name = "uk_token_account_user", columnNames = "user_id"))
+public class TokenAccount {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
 
-1. 읽기를 **잠금 읽기**(`PESSIMISTIC_WRITE` = `FOR UPDATE`)로 한다. 일반 `findByUserId` 로 읽으면 틀림.
-2. 읽기와 쓰기가 **같은 트랜잭션** 안.
-3. 주석에 「뒤에 온 요청은 앞 트랜잭션 커밋까지 기다렸다가 **최신 값**을 읽는다」.
-4. 대안으로 `UPDATE token_account SET free_balance = free_balance + :amount WHERE user_id = :userId` 같은 **원자적 UPDATE** 도 정답(읽은 값으로 계산하지 않으므로). 단 잔액 검사(차감 시 음수 금지)가 필요하면 조건을 WHERE 에 넣어야 한다.
+    @Column(name = "user_id", nullable = false)
+    private Long userId;
+
+    @Column(nullable = false)
+    private long balance;
+
+    @Version                 // 안전망: 잠금을 빼먹은 경로가 생기면 조용히 덮지 않고 예외로 드러남
+    private long version;
+
+    public void earn(long amount) { this.balance += amount; }
+
+    public void spend(long amount) {
+        if (balance < amount) throw new IllegalStateException("잔액 부족");
+        this.balance -= amount;
+    }
+}
+```
+(리포지토리·서비스는 2단계와 같음)
+
+**빠지면 틀린 것**
+1. 읽기가 **`PESSIMISTIC_WRITE`(FOR UPDATE)**. 일반 `findByUserId` 로 읽고 계산해 쓰면 틀림 — RR 은 갱신 분실을 못 막는다.
+2. 읽기·검사·쓰기가 **한 트랜잭션** 안(`@Transactional` 없으면 락이 문장 끝에 풀림).
+3. 잔액 검사가 **잠근 뒤** 읽은 값으로(잠그기 전 값으로 검사하면 동시 차감 둘이 다 통과).
+- 대안 정답: `UPDATE token_account SET balance = balance - :amt WHERE user_id = :uid AND balance >= :amt` 후 영향 행 수 0 이면 잔액 부족 — 읽은 값으로 계산하지 않으므로 갱신 분실이 없다.
 
 ---
 
-## 단원 2. 충돌을 다루는 전략 고르기
+## 단원 2. 조건부 UPDATE — 2시간에 한 번만 푸시
 
-**2-1.**
-| | 비관적 | 낙관적 |
-|---|---|---|
-| 언제 잠그나 | **읽을 때부터** | 안 잠그고 읽고, **저장할 때** 버전 비교 |
-| 충돌하면 | 뒤에 온 쪽이 **기다린다** | 0행 갱신 → **예외** |
+### 1단계
 
-**2-2.** **재시도.** 낙관적 락은 충돌을 「감지」만 하고 해결하지 않는다. 밀도는 잔액에 `@Version` 을 걸고 재시도가 없어서, 앱 기동 때 출석·이벤트 보상이 같은 초에 오면 진 쪽이 409 + 롤백 → **지급이 조용히 사라졌다**(출석은 앱을 다시 켤 때까지 안 들어옴). 그래서 비관적 락으로 바꿨다(장애 §9).
-
-**2-3.** 잔액은 「읽고 → 고치는」 일이다. 공유 락으로 읽으면 고칠 때 배타 락으로 **승격**해야 하는데, 둘이 동시에 공유 락을 쥐고 있으면 서로의 공유 락 때문에 승격하지 못해 **데드락**. 처음부터 배타 락으로 잡으면 두 번째는 첫 단계에서 줄을 선다.
-- 꼭 들어갈 말: 「승격」, 「데드락」
-
-**2-4.** (가) 유니크 제약 (나) 조건부 UPDATE (다) 비관적 락 (라) 낙관적 락+재시도
+```sql
+AND last_pushed_at <= :cooldownBefore        -- ① cooldownBefore = now - 2시간
+INSERT IGNORE                                -- ②
+```
 
 ### 2단계
 
-```sql
-UPDATE profile_view_push_state
-   SET last_pushed_at = :now
- WHERE user_id = :userId
-   AND last_pushed_at <= :cooldownBefore;      -- ① cooldownBefore = now - 2시간
+```java
+@Modifying
+@Query(value = "UPDATE profile_view_push_state SET last_pushed_at = :now " +
+               "WHERE user_id = :userId AND last_pushed_at <= :cooldownBefore", nativeQuery = true)
+int claimIfStale(@Param("userId") Long userId, @Param("now") LocalDateTime now,
+                 @Param("cooldownBefore") LocalDateTime cooldownBefore);
 
-INSERT IGNORE INTO profile_view_push_state (user_id, last_pushed_at) VALUES (:userId, :now);   -- ②
+@Modifying
+@Query(value = "INSERT IGNORE INTO profile_view_push_state (user_id, last_pushed_at) VALUES (:userId, :now)",
+       nativeQuery = true)
+int insertIfAbsent(@Param("userId") Long userId, @Param("now") LocalDateTime now);
+
+@Transactional
+public boolean tryClaim(Long userId, LocalDateTime now) {
+    if (!repository.existsById(userId)) {                     // 잠그지 않는 확인
+        return repository.insertIfAbsent(userId, now) == 1;   // 처음: 넣은 쪽만 true. 0 이면 방금 누가 보냄 → false
+    }
+    return repository.claimIfStale(userId, now, now.minusHours(2)) == 1;
+}
 ```
 
-- 핵심: **판단(2시간 지났나)과 차지(시각 갱신)가 한 문장**이라 사이에 남이 끼어들 틈이 없다. 같은 행 UPDATE 는 배타 락으로 줄을 서고, 뒤에 온 쪽은 갱신된 최신 값으로 WHERE 를 다시 따져 0행이 된다.
+**빠지면 틀린 것**
+1. 「2시간 지났나」가 **UPDATE 의 WHERE 안**에 있다. 영향 행 수(1/0)로 보낼지 정한다.
+2. 처음 보내는 회원은 **유니크(PK) + `INSERT IGNORE`** 로 한 명만 통과.
+3. **없는 행에 UPDATE 를 먼저 치지 않는다** — 행이 없을 때 `UPDATE … WHERE user_id = ?` 는 RR 에서 **갭 락**을 잡는다. 두 요청이 같이 그러고 둘 다 `INSERT IGNORE` 하면 단원 3 과 같은 데드락이다. 그래서 존재 확인으로 가른다.
+   - 참고: 밀도 실제 코드는 「UPDATE 먼저 → 0 이면 INSERT IGNORE」 순서다. 가입 24시간 안 회원은 건너뛰고 행은 첫 푸시 뒤 계속 남아 겹칠 일이 드물지만, 모양은 이 위험을 갖고 있다 — 단원 3 을 풀고 나면 보이는 지점.
 
-### 3단계 — 빠지면 틀린 것
+### 3단계
 
+```java
+// ❌ 틀린 버전 — 조회 후 판단
+@Transactional
+public boolean tryClaimWrong(Long userId, LocalDateTime now) {
+    ProfileViewPushState s = repository.findById(userId).orElseThrow();    // 일반 SELECT(스냅샷, 락 없음)
+    if (s.getLastPushedAt().isAfter(now.minusHours(2))) return false;
+    s.setLastPushedAt(now);
+    return true;
+}
+// 요청 A: SELECT → 3시간 전 → "보내도 됨"
+// 요청 B: SELECT → 3시간 전 → "보내도 됨"   ← A 가 아직 안 썼다
+// 요청 A: UPDATE, true → 푸시
+// 요청 B: UPDATE, true → 푸시               ← 두 번 나감. 오류 없음
+
+// ✅ 맞는 버전 — 판단과 차지가 한 문장
+@Transactional
+public boolean tryClaim(Long userId, LocalDateTime now) {
+    return repository.claimIfStale(userId, now, now.minusHours(2)) == 1;
+}
+// 요청 A: UPDATE … WHERE 2시간 지남 → 행 X 락, 1행 → true
+// 요청 B: 같은 행 X 락 대기 → A 커밋 뒤 최신 값으로 WHERE 다시 판단 → 0행 → false
 ```
-요청 A: SELECT last_pushed_at → 3시간 전 ("보내도 됨")
-요청 B: SELECT last_pushed_at → 3시간 전 ("보내도 됨")   ← A 가 아직 안 썼음
-요청 A: UPDATE + 푸시
-요청 B: UPDATE + 푸시                                    ← 두 번 나감
-```
 
-1. 타임라인에 「**둘 다 쓰기 전에 읽었다**」가 보여야 한다.
-2. 고친 문장의 판단 조건이 **WHERE 안에** 있어야 한다. 영향 행 수(1/0)로 보낼지 정한다.
+**빠지면 틀린 것**: 타임라인에 「**둘 다 쓰기 전에 읽었다**」가 보일 것. 맞는 버전에서 뒤에 온 쪽이 **최신 값으로 다시 판단**하는 이유(UPDATE 는 잠금 읽기)가 있을 것.
 
 ---
 
-## 단원 3. 없는 행은 잠글 수 없다 — 갭 락
+## 단원 3. 없는 행의 갭 락 — 계정 첫 생성
 
-**3-1.** 갭은 저장된 무언가가 아니라 **정렬된 인덱스(B+트리 리프)에서 이웃한 두 값 사이**라는 논리적 구간이다. `5 → 9` 면 「5 다음, 9 앞」이 갭. DELETE 해도 값이 당겨지지 않고 구간이 합쳐질 뿐이다. 맨 앞·맨 뒤 구간도 늘 있다.
-- 락은 메모리의 락 장부에 **「갭 뒤 값의 앞 구간」** 으로 적힌다. 뒤에 값이 없으면 가상의 끝 칸(supremum)에.
+### 1단계
 
-**3-2.** 있으면 그 행의 **레코드 X 락**, 없으면 그 값이 들어갈 구간의 **갭 X 락**(REPEATABLE READ 기준).
+```java
+!tokenAccountRepository.existsByUserId(userId)                       // ①
+tokenAccountRepository.insertIgnore(userId, LocalDateTime.now())     // ②
+tokenAccountRepository.findByUserIdForUpdate(userId)                 // ③
+"INSERT IGNORE INTO token_account (user_id, paid_balance, free_balance, version, created_at, updated_at) " +
+"VALUES (:userId, 0, 0, 0, :now, :now)"                              // ④
+```
 
-**3-3.** 갭 락끼리는 **안 막는다**(같은 구간을 같이 쥔다). INSERT 의 삽입 의도 락은 갭 락에 **막힌다.**
-→ 둘이 없는 행에 `FOR UPDATE` → 둘 다 갭 락 쥐고 통과 → 둘 다 INSERT 에서 상대 갭 락에 막힘 → **데드락**.
+### 2단계
 
-**3-4.** RC 는 이런 갭 락을 거의 안 잡아, 둘 다 INSERT 까지 가서 늦은 쪽이 **유니크 키 위반**. 밀도는 처음에 「계정 유니크 위반 로그 0건 → 피해 없음」이라 결론 낼 뻔했다. 운영은 RR 이라 같은 경합이 **데드락**으로 나타났고, 데드락 로그에서 실제 2건(출석 1건 누락)을 찾았다.
-- 꼭 들어갈 말: 「증상이 격리 수준에 따라 다르다」, 「찾는 증상이 틀리면 0건은 아무것도 증명하지 않는다」
+```java
+boolean existsByUserId(Long userId);                                  // 파생 쿼리 — 일반 SELECT, 락 없음
 
-**3-5.** 계정은 가입이 아니라 **첫 적립 때** 생긴다. 먼저 가입한 회원이 나중에 첫 적립을 하면 `user_id` 순서상 중간 구간으로 들어간다. PK `id` 는 자동 증가라 늘 끝에 붙지만, 락이 걸리는 건 `user_id` 세컨더리 인덱스다.
-- 덧붙이면 좋은 것: 신규 회원은 가장 큰 번호라 「마지막 값 ~ 끝」 구간을 잠근다 → 서로 다른 신규 둘도 같은 구간을 다툴 수 있다.
+@Modifying
+@Query(value = "INSERT IGNORE INTO token_account (user_id, paid_balance, free_balance, version, created_at, updated_at) " +
+               "VALUES (:userId, 0, 0, 0, :now, :now)", nativeQuery = true)
+int insertIgnore(@Param("userId") Long userId, @Param("now") LocalDateTime now);
+
+@Lock(LockModeType.PESSIMISTIC_WRITE)
+@Query("SELECT ta FROM TokenAccount ta WHERE ta.userId = :userId")
+Optional<TokenAccount> findByUserIdForUpdate(@Param("userId") Long userId);
+
+@Transactional
+public TokenAccount getOrCreateAccount(Long userId) {
+    if (!tokenAccountRepository.existsByUserId(userId)) {
+        tokenAccountRepository.insertIgnore(userId, LocalDateTime.now());
+    }
+    return tokenAccountRepository.findByUserIdForUpdate(userId)
+            .orElseThrow(() -> new IllegalStateException("베리 계정 확보 실패: userId=" + userId));
+}
+```
+
+### 3단계 — 빠지면 틀린 것
+
+1. **없는 행에 `FOR UPDATE` 를 먼저 걸지 않는다.** (`findByUserIdForUpdate(...).orElseGet(save)` 는 틀림 — 둘 다 갭 락을 쥐고 통과해 INSERT 에서 데드락.)
+2. 행을 **먼저 만들고**(유니크 + `INSERT IGNORE`) **그다음 잠근다** → `FOR UPDATE` 가 항상 레코드 락 → 줄을 선다.
+3. **있는 계정엔 `INSERT IGNORE` 를 치지 않는다**(존재 확인으로 가름) — 쳤다면 중복 검사가 공유 락을 남겨, 뒤의 `FOR UPDATE` 승격에서 동시 적립끼리 데드락.
+4. `user_id` 에 **유니크 제약**.
+5. 주석: 존재 확인은 스냅샷이라 방금 생긴 행을 못 볼 수 있지만, 그때 `INSERT IGNORE` 는 0행이고 `FOR UPDATE` 가 최신 판을 읽으므로 결과가 같다.
+- 시각은 `NOW()` 대신 파라미터(로컬 UTC·운영 KST 차이, 결정 §6).
+
+---
+
+## 단원 4. 데드락 — 방 입장 기록
+
+### 1단계
+
+```java
+Propagation.REQUIRES_NEW                                               // ①
+!talkVisitorRepository.existsByRoomIdAndUserId(roomId, userId)         // ②
+now.minus(cooldown)                                                    // ③
+```
+
+### 2단계
+
+```java
+@Modifying
+@Query(value = "INSERT IGNORE INTO talk_visitors (room_id, user_id, first_visited_at) VALUES (:roomId, :userId, :now)",
+       nativeQuery = true)
+int insertIgnore(@Param("roomId") Long roomId, @Param("userId") Long userId, @Param("now") LocalDateTime now);
+
+@Modifying
+@Query(value = "UPDATE talk_visitors SET last_entered_at = :now " +
+               "WHERE room_id = :roomId AND user_id = :userId " +
+               "AND (last_entered_at IS NULL OR last_entered_at < :notBefore)", nativeQuery = true)
+int touchEnteredIfStale(@Param("roomId") Long roomId, @Param("userId") Long userId,
+                        @Param("now") LocalDateTime now, @Param("notBefore") LocalDateTime notBefore);
+
+@Transactional(propagation = Propagation.REQUIRES_NEW)
+public Visit record(Long roomId, Long userId, LocalDateTime now, Duration cooldown) {
+    boolean inserted = false;
+    if (!talkVisitorRepository.existsByRoomIdAndUserId(roomId, userId)) {
+        inserted = talkVisitorRepository.insertIgnore(roomId, userId, now) > 0;
+    }
+    int touched = talkVisitorRepository.touchEnteredIfStale(roomId, userId, now, now.minus(cooldown));
+    return new Visit(inserted, touched > 0);
+}
+
+// TalkService
+Visit visit;
+try {
+    visit = talkVisitTracker.record(roomId, me.getId(), now, ENTER_COOLDOWN);   // 다른 빈 → 프록시 → REQUIRES_NEW 적용
+} catch (RuntimeException e) {
+    log.warn("[TALK] 방문 기록 실패 — 방은 연다 roomId={} userId={}", roomId, me.getId(), e);
+    visit = Visit.NONE;
+}
+```
+
+**빠지면 틀린 것**
+1. 있는 행엔 `INSERT IGNORE` 를 치지 않는다(존재 확인).
+2. 기록은 **별도 트랜잭션**(`REQUIRES_NEW`) + 호출부에서 **실패를 삼킴** — 안쪽 예외가 바깥 트랜잭션을 rollback-only 로 만들지 않게, 방 화면이 500 이 되지 않게.
+3. `record` 는 **다른 빈**에 있어야 한다(같은 클래스에서 부르면 프록시를 안 거쳐 `REQUIRES_NEW` 가 무시됨).
+- 알림 여부 판단(30분)이 UPDATE 의 WHERE 안 — 두 기기 동시 입장에도 하나만 알림(단원 2 와 같은 원리).
+
+### 3단계
+
+```java
+// ❌ 데드락 버전 — 같은 요청이 동시에 두 번 오면
+@Transactional
+public boolean enterWrong(Long roomId, Long userId, LocalDateTime now) {
+    talkVisitorRepository.insertIgnore(roomId, userId, now);                 // 이미 있는 행 → 공유(S) 락
+    return talkVisitorRepository.touchEnteredIfStale(roomId, userId, now, now.minusMinutes(30)) > 0;   // 배타(X) 필요
+}
+// tx1  INSERT IGNORE (이미 있음) → S 락 쥠
+// tx2  INSERT IGNORE (이미 있음) → S 락 쥠      ← S 끼리는 같이 쥔다
+// tx1  UPDATE → X 필요 → tx2 의 S 때문에 대기
+// tx2  UPDATE → X 필요 → tx1 의 S 때문에 대기  → 고리 → InnoDB 가 한쪽 롤백
+
+// ✅ 고친 버전 — 2단계의 record 와 같음
+// 깬 조건: 점유 대기 — 공유 락을 쥔 채 배타 락을 기다리는 단계(승격) 자체를 없앴다
+```
+
+**빠지면 틀린 것**: 타임라인에 **S 락 둘 → 둘 다 X 대기**가 보일 것. 「깬 조건 = 점유 대기(승격 제거)」.
+
+---
+
+## 단원 5. 트랜잭션 경계 — 커밋 뒤에 알리기
+
+### 1단계
+
+```java
+TransactionSynchronizationManager.isSynchronizationActive()     // ①
+afterCommit                                                     // ②
+task.run();                                                     // ③
+```
 
 ### 2단계
 
 ```java
 @Transactional
-public TokenAccount getOrCreateAccount(Long userId) {
-    if (!tokenAccountRepository.existsByUserId(userId)) {                 // ① 잠그지 않는 확인(스냅샷)
-        tokenAccountRepository.insertIgnore(userId, LocalDateTime.now());  // ② 없을 때만
-    }
-    return tokenAccountRepository.findByUserIdForUpdate(userId)            // ③ 이제 항상 레코드 락
-            .orElseThrow(() -> new IllegalStateException("베리 계정 확보 실패: userId=" + userId));
+public void dispatch(Long userId, String message) {
+    notificationRepository.save(Notification.of(userId, message));
+    afterCommit(() -> pushService.sendToUser(userId, message));   // 커밋 뒤에 넘김 → 푸시 스레드가 새 행을 본다
 }
-```
 
-```sql
--- ④
-INSERT IGNORE INTO token_account (user_id, paid_balance, free_balance, version, created_at, updated_at)
-VALUES (:userId, 0, 0, 0, :now, :now)
-```
-
-- `user_id` 에 **유니크 제약**이 있어야 `INSERT IGNORE` 가 중복을 0행으로 거른다.
-- 시각을 `NOW()` 가 아니라 파라미터로 넘기는 이유: 로컬 DB(UTC)와 운영 DB(KST)의 시계가 달라서(결정 §6).
-
-### 3단계 — 빠지면 틀린 것
-
-1. **없는 행에 `FOR UPDATE` 를 걸지 않는다** — 행을 먼저 만든 뒤 잠근다(갭 락이 안 생김 → 조건 1).
-2. 생성 경쟁은 **유니크 제약 + `INSERT IGNORE`** 가 정리한다(중복 행 없음 → 조건 1).
-3. **존재 확인으로 갈라서, 이미 있는 계정엔 `INSERT IGNORE` 를 치지 않는다** — 쳤다면 중복 검사가 그 행에 공유 락을 남기고, 뒤의 `FOR UPDATE` 가 배타 락으로 승격하다 동시 적립끼리 데드락(조건 2). 이게 빠지면 3단계는 틀림.
-4. 존재 확인은 스냅샷이라 방금 생긴 행을 못 볼 수 있지만, 그 경우 `INSERT IGNORE` 가 0행으로 끝나고 `FOR UPDATE` 가 최신 판을 읽어 결과가 같다 — 이 설명까지 있으면 만점.
-
----
-
-## 단원 4. 데드락 네 조건
-
-**4-1.**
-| 조건 | InnoDB 에서 |
-|---|---|
-| 상호 배제 | 배타 락은 한 트랜잭션만 쥔다 |
-| 점유 대기 | 락은 커밋까지 안 놓으므로, 쥔 채로 다음 락을 기다린다 |
-| 비선점 | 남의 락을 뺏을 수 없다 |
-| 순환 대기 | tx1 → tx2 → tx1 처럼 기다림이 고리를 이룬다 |
-
-**4-2.** (가) 순환 대기 (나) 점유 대기 (다) 비선점 (라) 상호 배제(읽기를 경쟁에서 빼냄)
-
-**4-3.** `INSERT IGNORE` 가 **이미 있는 행**을 만났을 때(중복 검사), 자식 행 INSERT 의 **FK 검사**(부모 행).
-
-**4-4.**
-| 이미 → / 요청 ↓ | S | X |
-|---|---|---|
-| S | 같이 쥠 | 대기 |
-| X | 대기 | 대기 |
-
-오해인 이유: InnoDB 의 **일반 SELECT 는 락을 안 잡는다**(MVCC). S 락은 `FOR SHARE`·중복 검사·FK 검사처럼 특정 상황에서만, 그것도 **읽기가 아닌 문장**에서도 잡힌다. 정식 이름은 공유 락·배타 락이다.
-
-**4-5.** 고리의 한 칸이 DB 락이 아니라 **앱 스레드의 대기**인 경우. 예: 바깥 트랜잭션이 FK 검사로 공지 행에 공유 락을 쥔 채 `REQUIRES_NEW` 안쪽이 끝나길 기다리고, 안쪽은 같은 공지 행을 고치려고 바깥의 락을 기다린다. DB 대기 그래프엔 고리가 안 보여 탐지가 안 되고, **`innodb_lock_wait_timeout`(50초)** 뒤 「Lock wait timeout exceeded」로 끝난다(함정 C-6, 장애 §26).
-
-### 2단계
-
-```
-① 공유(S)
-② 공유 락끼리는 같이 쥘 수 있으므로
-③ 배타(X)
-④ 네 조건 모두 성립 — 특히 「공유 락을 쥔 채 배타 락을 기다림(점유 대기, 승격)」.
-   고친 방법: 존재 확인으로 갈라 있는 행엔 INSERT IGNORE 를 치지 않음 → 공유 락을 쥐는 단계가 사라져 점유 대기를 깸.
-   기록·판정은 별도 트랜잭션으로 빼고, 실패해도 방은 열리게 함.
-```
-
-### 3단계 — 빠지면 틀린 것
-
-1. **진 문장** — 로그의 `Deadlock found` 바로 위 SQL 과 스택(어느 서비스·어느 줄)
-2. **같은 순간 같은 행을 건드린 다른 요청** — 같은 회원·같은 시각의 다른 로그(동시 두 번 호출, 동시 첫 적립)
-3. **그 문장이 잡는 락** — 있는 행/없는 행, 중복 검사·FK 검사처럼 **코드에 안 보이는 락**부터 의심
-4. **네 조건 중 무엇을 깰지** — 순서 고정 또는 승격 제거. 피해 없는 부가 작업이면 실패를 삼키는 것도 답
-5. 수정 뒤 재발 여부를 같은 로그로 확인
-- 반대편이 안 보이면: **추측으로 고치지 않고** DB 교착 기록(`innodb_print_all_deadlocks`)을 켜 양쪽 문장을 확보. 「수정 뒤 사라졌다」는 상관이지 원인 확정이 아니다.
-
----
-
-## 단원 5. 트랜잭션 경계
-
-**5-1.** **엄격한 2단계 잠금(Strict 2PL)**. 잡은 락을 커밋·롤백 때 한 번에 놓으므로, 트랜잭션이 길면 **락과 DB 커넥션을 그만큼 오래 쥐어** 남이 못 들어온다.
-
-**5-2.**
-- 자원: 응답을 기다리는 동안 **커넥션·락을 쥔다**(AI 40초 동안 커넥션 점유, 카카오 무응답에 로그인 30초 뒤 500).
-- 결과: 외부 호출은 **롤백되지 않는다** — 트랜잭션이 롤백돼도 이미 보낸 푸시·결제·메시지는 남는다.
-
-**5-3.** `@Async` 는 넘기는 순간 반환하고 **커밋을 기다리지 않는다.** 푸시 스레드는 **새 트랜잭션**이라 아직 커밋 안 된 알림 INSERT 가 안 보인다(어떤 격리 수준이든). 푸시 호출 자체를 **커밋 뒤(`afterCommit`)** 로 미뤘다(함정 C-4).
-
-**5-4.** 바깥 트랜잭션은 **일시 정지**되고(커넥션은 쥔 채), 안쪽은 새 커넥션으로 별도 트랜잭션을 연다. 바깥이 쥔 락을 안쪽이 기다리면, 바깥은 안쪽이 끝나야 진행하므로 **서로 기다림** — DB 는 고리를 못 보고 락 대기 타임아웃(50초)까지 멈춘다.
-
-**5-5.** 참여하지 않는다. Spring 트랜잭션은 **ThreadLocal** 로 「지금 스레드의 트랜잭션」을 들고 있어 **스레드를 넘지 않는다.** 넘겨받은 스레드는 새 트랜잭션이고, 바깥이 롤백돼도 그쪽 저장은 남는다(함정 C-2).
-
-### 2단계
-
-```java
 private void afterCommit(Runnable task) {
-    if (TransactionSynchronizationManager.isSynchronizationActive()) {   // ①
+    if (TransactionSynchronizationManager.isSynchronizationActive()) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
-            public void afterCommit() {                                   // ②
+            public void afterCommit() {
                 task.run();
             }
         });
     } else {
-        task.run();                                                       // ③ 트랜잭션 밖이면 바로
+        task.run();
     }
 }
 ```
 
-- 함정 하나: `@TransactionalEventListener(AFTER_COMMIT)` 안에서 이걸 부르면 이미 커밋이 끝나 **영영 안 돈다**(함정 C-5).
+**빠지면 틀린 것**: 푸시 호출이 **커밋 뒤**. `save` 다음 줄에서 바로 `sendToUser` 를 부르면 틀림 — `@Async` 는 커밋을 기다리지 않고, 푸시 스레드는 새 트랜잭션이라 커밋 전 INSERT 가 안 보인다(함정 C-4).
+- 덧붙이면 좋은 것: `@TransactionalEventListener(AFTER_COMMIT)` 안에서 이 헬퍼를 부르면 이미 커밋이 끝나 등록한 작업이 **영영 안 돈다**(함정 C-5).
 
-### 3단계 — 빠지면 틀린 것
+### 3단계
 
+```java
+@Service @RequiredArgsConstructor
+public class SignupService {
+    private final UserRepository userRepository;
+    private final PersonaJob personaJob;
+    private final ApplicationEventPublisher events;
+
+    @Transactional                                       // tx1 시작
+    public Long signup(SignupRequest req) {
+        User user = userRepository.save(User.from(req));
+        events.publishEvent(new SignedUpEvent(user.getId()));
+        afterCommit(() -> personaJob.generate(user.getId()));   // 커밋 뒤에 비동기 시작
+        return user.getId();                             // → 202 + 상태 조회 주소
+    }                                                    // tx1 커밋
+}
+
+@Component @RequiredArgsConstructor
+public class PersonaJob {
+    private final AiClient aiClient;
+    private final PersonaWriter personaWriter;
+    private final PushService pushService;
+
+    @Async                                               // 트랜잭션 없음
+    public void generate(Long userId) {
+        String persona = aiClient.generatePersona(userId);   // 40초 — 커넥션·락을 쥐지 않음
+        personaWriter.save(userId, persona);                 // tx2 (짧게)
+        pushService.sendToUser(userId, "가입을 축하해요");      // tx2 커밋 뒤
+    }
+}
+
+@Component @RequiredArgsConstructor
+public class PersonaWriter {
+    @Transactional                                       // tx2 시작·끝
+    public void save(Long userId, String persona) { ... }
+}
+
+@Component @RequiredArgsConstructor
+public class SignupRewardListener {
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)   // tx3 — 가입 커밋 뒤 별도
+    public void on(SignedUpEvent e) {
+        try {
+            ledger.earn(e.userId(), SIGNUP_REWARD);
+        } catch (RuntimeException ex) {
+            log.warn("[SIGNUP] 보상 적립 실패 — 가입은 유지 userId={}", e.userId(), ex);
+        }
+    }
+}
 ```
-[요청 스레드]
-tx1: 회원 저장(인증 정보·설문)  ── 커밋  → 202 + 진행 상태 응답
-      └ afterCommit: 비동기 작업 시작
 
-[비동기 작업 — 트랜잭션 밖]
-AI 페르소나 생성(40초)          ← 트랜잭션 없음, 커넥션 안 쥠
-tx2: 페르소나 저장(짧게)  ── 커밋
-      └ afterCommit: 가입 축하 푸시
-
-[부가 — 별도]
-AFTER_COMMIT 이벤트 → REQUIRES_NEW tx3: 가입 보상 적립 (실패해도 로그만, 가입은 이미 커밋)
-```
-
-1. **AI 호출이 어떤 트랜잭션 안에도 없다.**
-2. **푸시는 저장 커밋 뒤.**
-3. 보상 적립은 **가입 커밋 뒤 별도 트랜잭션**, 실패를 삼켜도 가입은 산다. 삼킬 메서드엔 `@Transactional` 을 붙이지 않는다(rollback-only 함정, 결정 §3).
-4. 덧붙이면 좋은 것: 앱은 상태 조회 API 로 완료를 확인(결정 §21 — 202 + 상태 조회).
+**빠지면 틀린 것**
+1. **AI 호출이 어떤 `@Transactional` 안에도 없다.**
+2. AI 결과 저장은 **짧은 별도 트랜잭션**, 그리고 **다른 빈**(자기 호출이면 프록시를 안 거쳐 트랜잭션이 안 걸림).
+3. 푸시는 **저장 커밋 뒤**.
+4. 보상 적립은 **가입 커밋 뒤 별도 트랜잭션**이고, 실패해도 가입은 이미 커밋돼 산다.
+- 덧붙이면 좋은 것: 삼킬 메서드 **안쪽 호출 대상**에 `@Transactional`(REQUIRED)이 붙어 있으면 예외 순간 rollback-only 가 표시돼 커밋 때 `UnexpectedRollbackException` 이 난다(결정 §3).
 
 ---
 
-## 단원 6. 인덱스와 실행 계획
+## 단원 6. 인덱스와 실행 계획 — 필요한 칸만, 등호로
 
-**6-1.** **PK 순으로 정렬된 B+트리(클러스터드 인덱스)의 리프 페이지에 행 전체**가 들어 있다. 테이블 = PK 인덱스. 표 모양은 논리적인 모습일 뿐이다.
+(연습용 모델입니다 — 칼럼 이름은 실제와 다를 수 있습니다.)
 
-**6-2.** 「인덱스 값 + 그 행의 **PK**」. 행 전체가 필요하면 세컨더리에서 PK 를 얻고 클러스터드에서 한 번 더 — **두 번** 찾는다. 필요한 칼럼이 모두 인덱스에 있으면 두 번째를 건너뛴다 — **커버링 인덱스**.
+### 1단계
 
-**6-3.** 카드 한 줄(성격)을 쓰려고 후보 수백 명의 페르소나 엔티티를 **통째로**(LONGTEXT 9칸, 평균 약 10.8KB) 읽었다. 행이 크면 **읽어야 할 페이지가 많고**, 공용 DB 의 **버퍼 풀(128MB)** 에서 그 페이지들이 자주 밀려나 디스크를 읽었다. 화면별로 **쓰는 칸만** 읽는 프로젝션으로 바꿔 읽는 양을 줄였다(5초 넘는 요청 약 −40%).
-- 꼭 들어갈 말: 「행 수가 아니라 행 크기」, 「필요한 칸만」
-
-**6-4.** `round = ?` 처럼 **등호**여야 한다. `round <= 1241` 같은 범위면 그 뒤 칼럼(`rank`)으로는 범위를 좁히지 못한다.
+```java
+String getPersonality();     // ①
+userId                       // ②  (별칭이 게터 이름과 같아야 매핑된다)
+personality                  // ③
+PersonaCardView              // ④
+```
 
 ### 2단계
 
-- ① `range`(범위 접근) ② `idx_user_id`
-- ③ 약 572만 행
-- ④ 인덱스로 찾은 행을 **읽은 뒤에** 나머지 조건(`round`, `rank`)으로 거른다
-- ⑤ `user_id` 범위로 찾으면 지우지 않고 **남는 행(최근 회차·당첨)이 찾는 길 앞에 계속 쌓여**, 1만 건씩 반복할수록 헛걸음이 는다. `(round, rank)` 로 찾으면 남는 행이 다른 칸에 있어 매번 같은 양만 읽는다. 범위 조건 + `LIMIT` 에서 옵티마이저가 「곧 끝난다」고 비용을 잘못 추정해 이 인덱스를 골랐다.
+```java
+public void purge(int cutoff) {
+    Integer min = repository.findMinRound();
+    if (min == null) return;
+    for (int round = min; round <= cutoff; round++) {
+        while (repository.deleteRoundBatch(round) == 10_000) {
+            // 1만 건 꽉 찼으면 같은 회차에 더 있을 수 있다 → 다시
+        }
+    }
+}
+```
 
-### 3단계 — 빠지면 틀린 것
+```sql
+-- deleteRoundBatch(round): 지울 id 를 (round, rank) 인덱스로 고정해서 고르고, 그 id 로 지운다
+DELETE t FROM saved_numbers t
+JOIN (
+    SELECT id FROM saved_numbers FORCE INDEX (idx_round_rank)
+    WHERE round = :round AND rank IS NULL AND user_id BETWEEN 1 AND 100
+    LIMIT 10000
+) x ON t.id = x.id;
+```
 
-1. **먼저 잰다** — 얼마나 느린지, 늘 느린지 가끔 느린지(가끔이면 캐시·버퍼 풀·잠금 대기를 의심, 결정 §36).
-2. **`EXPLAIN`** — `type`(ALL·index 면 의심), `key`·`used_key_parts`(어느 인덱스를 몇 칼럼까지), `rows`×`filtered`, `Extra`(filesort·temporary).
-3. **인덱스 추가 전에** — 필요 없는 칼럼을 읽고 있지 않나(장애 §28), N+1 아닌가(함정 A-1), 조건을 인덱스를 탈 수 있는 모양으로 쓸 수 있나(복합 인덱스 앞 칼럼 등호).
-4. 그래도 안 되면 인덱스 추가 — **쓰기 비용·저장 공간**도 같이 늘어남을 고려.
-5. 고친 뒤 **같은 방법으로 다시 재서** 전후 비교, 결과가 같은지(조회 결과 동일) 확인.
+**빠지면 틀린 것**
+1. `round <= cutoff` 범위를 **회차마다 `round = ?`** 로 쪼갠다 — 복합 인덱스는 앞 칼럼이 등호여야 뒤 칼럼(`rank`)까지 쓴다.
+2. 반복은 **애플리케이션**이 한다(1만 건이면 같은 회차 다시).
+3. 지우는 대상은 원래와 같다(`rank IS NULL`, `user_id` 범위 유지).
+- 덧붙이면 좋은 것: 데이터가 줄자 같은 `=` 쿼리도 옵티마이저가 다시 `user_id` 인덱스를 골랐다 → MariaDB 는 단일 테이블 DELETE 에 인덱스 힌트를 못 써서 **id 를 고르는 서브쿼리에 `FORCE INDEX`**. 새 인덱스는 만들지 않았다(대형 테이블 쓰기 비용).
+
+### 3단계
+
+```java
+public interface PersonaAxisView {
+    Long getUserId();
+    Integer getAxisA();
+    Integer getAxisB();
+    Integer getAxisC();
+    Integer getAxisD();
+}
+
+@Query("SELECT p.user.id AS userId, p.axisA AS axisA, p.axisB AS axisB, p.axisC AS axisC, p.axisD AS axisD " +
+       "FROM Persona p WHERE p.user.id IN :userIds")
+List<PersonaAxisView> findAxisViews(@Param("userIds") Collection<Long> userIds);
+
+// 기대하는 EXPLAIN:
+//  - key = user_id 인덱스(유니크면 type=range 또는 eq_ref 성격), rows ≈ 후보 수
+//  - 엔티티 전체가 아니라 5칸만 읽으므로 LONGTEXT 칸의 페이지를 안 읽는다
+//  - (user_id, axis_a..d) 복합 인덱스가 있으면 Extra=Using index(커버링) — 테이블 본체를 안 간다.
+//    다만 인덱스는 쓰기 비용·공간이 늘어나므로, 프로젝션만으로 충분히 빨라지면 인덱스는 만들지 않는다
+```
+
+**빠지면 틀린 것**
+1. 엔티티(`List<Persona>`)가 아니라 **필요한 칸만** 담는 프로젝션.
+2. `WHERE … IN` 의 칼럼(`user_id`)에 **인덱스가 있어야** 한다는 언급.
+3. 커버링 인덱스는 **선택지**이지 기본이 아니다(쓰기 비용) — 먼저 칸을 줄이고 재서 판단.

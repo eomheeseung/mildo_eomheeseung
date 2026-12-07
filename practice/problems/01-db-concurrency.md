@@ -2,36 +2,18 @@
 
 답지: [`../answers/01-db-concurrency.md`](../answers/01-db-concurrency.md)
 
+단원마다 손으로 쓰는 문제 3개 — **1 빈칸 → 2 뼈대만 보고 본문 → 3 요구사항만 보고 처음부터.**
+
 ---
 
-## 단원 1. 격리 수준과 갱신 분실
+## 단원 1. 갱신 분실 — 잔액 적립
 
-### 1단계 — 이해
-
-1-1. 더티 리드, 반복 불가능 읽기, 팬텀을 각각 한 문장으로 설명하라. 반복 불가능 읽기와 팬텀의 차이는?
-
-1-2. READ COMMITTED 와 REPEATABLE READ 의 차이를 「스냅샷」이라는 말을 써서 한 문장으로.
-
-1-3. MySQL·MariaDB 기본 격리 수준은? 그 수준에서 InnoDB 가 막지 **못하는** 현상 하나와 그 이유는?
-
-1-4. 「SERIALIZABLE 로 올리면 갱신 분실도 막히니 제일 안전하지 않나?」에 답하라.
-
-1-5. 아래 두 트랜잭션이 동시에 돌면 최종 잔액은? (처음 잔액 10)
-
-```
-tx1: SELECT balance → 10      tx2: SELECT balance → 10
-tx1: UPDATE balance = 12       tx2: UPDATE balance = 13
-tx1: COMMIT                    tx2: COMMIT
-```
-
-### 2단계 — 빈칸
-
-잔액 적립에서 갱신 분실이 나지 않게 빈칸을 채워라.
+### 1단계 — 빈칸
 
 ```java
 public interface TokenAccountRepository extends JpaRepository<TokenAccount, Long> {
 
-    /* ① 어노테이션 */
+    /* ① */
     @Query("SELECT ta FROM TokenAccount ta WHERE ta.userId = :userId")
     Optional<TokenAccount> findByUserIdForUpdate(@Param("userId") Long userId);
 }
@@ -39,7 +21,7 @@ public interface TokenAccountRepository extends JpaRepository<TokenAccount, Long
 @Service
 public class TokenLedgerService {
 
-    /* ② 어노테이션 */
+    /* ② */
     public void earn(Long userId, long amount) {
         TokenAccount account = /* ③ */ ;
         account.addFree(amount);
@@ -47,32 +29,38 @@ public class TokenLedgerService {
 }
 ```
 
+### 2단계 — 뼈대만 보고 본문
+
+어노테이션과 본문을 채워라. 「출석 +2」와 「이벤트 +3」이 같은 순간 와도 둘 다 반영돼야 한다.
+
+```java
+public interface TokenAccountRepository extends JpaRepository<TokenAccount, Long> {
+    // 잠그고 읽는다
+    Optional<TokenAccount> findByUserIdForUpdate(Long userId);
+}
+
+@Service
+@RequiredArgsConstructor
+public class TokenLedgerService {
+    private final TokenAccountRepository tokenAccountRepository;
+
+    public void earn(Long userId, long amount) { }
+
+    // 잔액이 모자라면 IllegalStateException
+    public void spend(Long userId, long amount) { }
+}
+```
+
 ### 3단계 — 처음부터
 
-요구사항: 회원마다 잔액 행이 하나 있다(이미 있다고 가정). 「출석 +2」와 「이벤트 +3」이 같은 순간 들어와도 둘 다 반영돼야 한다.
-엔티티·리포지토리·서비스 메서드를 처음부터 쓰고, **왜 그 방식인지 주석 두 줄**을 달아라.
+요구사항: 회원마다 잔액 행이 하나 있다(이미 있다고 가정). 적립과 차감이 동시에 와도 값이 사라지지 않고, 차감은 잔액이 모자라면 실패한다.
+엔티티(`TokenAccount`), 리포지토리, 서비스(`earn`·`spend`)를 처음부터 써라.
 
 ---
 
-## 단원 2. 충돌을 다루는 전략 고르기
+## 단원 2. 조건부 UPDATE — 2시간에 한 번만 푸시
 
-### 1단계 — 이해
-
-2-1. 비관적 락과 낙관적 락을 「언제 잠그나」로 비교하라. 충돌하면 각각 어떻게 되나?
-
-2-2. 낙관적 락(`@Version`)을 쓸 때 **반드시 같이 있어야 하는 것**은? 그게 없어서 밀도에서 무슨 일이 있었나?
-
-2-3. 비관적 락인데 `PESSIMISTIC_READ`(공유 락)가 아니라 `PESSIMISTIC_WRITE`(배타 락)를 고른 이유는?
-
-2-4. 아래 넷 중 각 상황에 맞는 것을 골라라: 비관적 락 / 낙관적 락+재시도 / 조건부 UPDATE / 유니크 제약
-- (가) 같은 결제 영수증이 두 번 처리되면 안 된다
-- (나) 같은 사람에게 「프로필 조회」 푸시가 2시간에 한 번만 가야 한다
-- (다) 잔액을 읽고 계산해서 고친다. 충돌이 실제로 자주 난다
-- (라) 충돌이 거의 없는 게시글 수정. 지면 사용자가 다시 저장해도 된다
-
-### 2단계 — 빈칸
-
-같은 사람을 여러 명이 동시에 봐도 푸시가 한 번만 나가게, 「2시간 지났나 판단 + 차지」를 **한 문장**으로 만들어라.
+### 1단계 — 빈칸
 
 ```sql
 -- 1행 = 내가 지금 보낸다 / 0행 = 누가 이미 보냈거나 아직 2시간 안
@@ -85,30 +73,41 @@ UPDATE profile_view_push_state
 /* ② */ INTO profile_view_push_state (user_id, last_pushed_at) VALUES (:userId, :now);
 ```
 
+### 2단계 — 뼈대만 보고 본문
+
+쿼리 두 개와 서비스 본문을 채워라. 같은 회원을 여러 명이 동시에 봐도 `true` 는 한 번만 나와야 한다.
+
+```java
+public interface ProfileViewPushStateRepository extends JpaRepository<ProfileViewPushState, Long> {
+
+    // 2시간 지났으면 시각을 갱신하고 1, 아니면 0
+    int claimIfStale(Long userId, LocalDateTime now, LocalDateTime cooldownBefore);
+
+    // 행이 없을 때만 넣고 1, 있으면 0
+    int insertIfAbsent(Long userId, LocalDateTime now);
+}
+
+@Service
+@RequiredArgsConstructor
+public class ProfileViewPushGate {
+    private final ProfileViewPushStateRepository repository;
+
+    // true = 지금 푸시를 보내도 된다
+    @Transactional
+    public boolean tryClaim(Long userId, LocalDateTime now) { }
+}
+```
+
 ### 3단계 — 처음부터
 
-요구사항: 「확인 후 행동(check-then-act)」 코드를 하나 쓰고(예: 조회해서 2시간 지났으면 UPDATE), 동시에 두 요청이 오면 왜 둘 다 통과하는지 타임라인으로 그려라.
-그다음 그 코드를 조건부 UPDATE 한 문장으로 고쳐 써라.
+요구사항: 「조회해서 2시간 지났으면 갱신하고 보낸다」를 먼저 **틀린 버전(조회 후 판단)** 으로 쓰고, 두 요청이 둘 다 통과하는 타임라인을 주석으로 그린 뒤,
+**맞는 버전(판단과 차지가 한 문장)** 으로 다시 써라.
 
 ---
 
-## 단원 3. 없는 행은 잠글 수 없다 — 갭 락
+## 단원 3. 없는 행의 갭 락 — 계정 첫 생성
 
-### 1단계 — 이해
-
-3-1. 갭은 DB 안에서 어떻게 존재하나? 「DELETE 로 빈칸이 생긴 것」이 아닌 이유는?
-
-3-2. `SELECT … WHERE user_id = 7 FOR UPDATE` 에서 7번 행이 **있을 때**와 **없을 때** 잡히는 락은 각각?
-
-3-3. 갭 락끼리는 서로 막나? INSERT 는 갭 락에 막히나? 이 두 성질이 합쳐지면 무슨 일이 나나?
-
-3-4. 같은 경합이 READ COMMITTED 였다면 어떤 오류로 나타났을까? 밀도에서 이걸 몰라서 생긴 오판은?
-
-3-5. `token_account.user_id` 인덱스에 「중간 INSERT」가 일어나는 이유는? (PK `id` 는 늘 끝에 붙는데)
-
-### 2단계 — 빈칸
-
-첫 적립 두 건이 동시에 와도 데드락이 나지 않게 채워라. 쓸 수 있는 메서드: `existsByUserId`, `insertIgnore`, `findByUserIdForUpdate`.
+### 1단계 — 빈칸
 
 ```java
 @Transactional
@@ -119,82 +118,101 @@ public TokenAccount getOrCreateAccount(Long userId) {
     return /* ③ */
             .orElseThrow(() -> new IllegalStateException("베리 계정 확보 실패: userId=" + userId));
 }
-```
 
-그리고 `insertIgnore` 의 네이티브 쿼리를 써라.
-
-```java
 @Modifying
 @Query(value = /* ④ */, nativeQuery = true)
 int insertIgnore(@Param("userId") Long userId, @Param("now") LocalDateTime now);
 ```
 
+### 2단계 — 뼈대만 보고 본문
+
+리포지토리 세 메서드의 어노테이션·쿼리와 서비스 본문을 채워라.
+
+```java
+public interface TokenAccountRepository extends JpaRepository<TokenAccount, Long> {
+
+    // 잠그지 않고 있는지만 본다
+    boolean existsByUserId(Long userId);
+
+    // 없을 때만 0원 계정을 넣는다(중복이면 조용히 0행). 시각은 파라미터로
+    int insertIgnore(Long userId, LocalDateTime now);
+
+    // 잠그고 읽는다
+    Optional<TokenAccount> findByUserIdForUpdate(Long userId);
+}
+
+@Transactional
+public TokenAccount getOrCreateAccount(Long userId) { }
+```
+
 ### 3단계 — 처음부터
 
-요구사항: 「없으면 만들고 잠근다」를 처음부터 짜라. 조건 셋을 지킬 것.
+요구사항: 「없으면 만들고 잠근다」를 처음부터. 아래를 지키고, 지켜지는 이유를 주석으로 적어라.
 1. 첫 적립 두 건이 동시에 와도 데드락·중복 행이 없다
-2. **이미 계정이 있는 회원**의 동시 적립에서 새 데드락을 만들지 않는다
-3. 왜 1과 2가 지켜지는지 주석으로 설명한다
+2. 이미 계정이 있는 회원의 동시 적립에서 새 데드락을 만들지 않는다
+3. 엔티티의 `user_id` 유니크 제약까지 쓴다
 
 ---
 
-## 단원 4. 데드락 네 조건
+## 단원 4. 데드락 — 방 입장 기록
 
-### 1단계 — 이해
+### 1단계 — 빈칸
 
-4-1. 코프먼 네 조건을 쓰고, 각각 InnoDB 에서 무엇에 해당하는지 한 줄씩.
+방에 들어올 때 방문자 행을 남기고, 30분 안에 다시 들어온 거면 입장 알림을 생략한다. 같은 요청이 동시에 두 번 와도 데드락이 나지 않게 채워라.
 
-4-2. 「네 조건 중 하나만 깨도 된다」 — 아래를 어느 조건을 깬 것인지 짝지어라.
-- (가) 잔액은 모든 경로가 같은 잠금 입구 하나로 잠근다
-- (나) 있는 행에는 `INSERT IGNORE` 를 치지 않는다
-- (다) InnoDB 가 고리를 찾아 한쪽을 롤백한다
-- (라) 일반 SELECT 는 MVCC 로 락 없이 읽는다
-
-4-3. 코드에 `FOR SHARE` 가 한 줄도 없는데 공유(S) 락이 잡히는 경우 두 가지는?
-
-4-4. 공유 락과 배타 락의 호환표를 그려라. 「S 락 = 읽기 락」이 InnoDB 에서 오해인 이유는?
-
-4-5. DB 가 **탐지하지 못하는** 교착은 어떤 모양인가? 그때는 어떤 오류로, 얼마 만에 끝나나?
-
-### 2단계 — 빈칸
-
-밀도 TALK 입장 데드락(하루 77건)의 타임라인을 완성하라.
-
+```java
+@Transactional(propagation = /* ① 방 화면 트랜잭션과 분리 */)
+public Visit record(Long roomId, Long userId, LocalDateTime now, Duration cooldown) {
+    boolean inserted = false;
+    if (/* ② */) {
+        inserted = talkVisitorRepository.insertIgnore(roomId, userId, now) > 0;
+    }
+    int touched = talkVisitorRepository.touchEnteredIfStale(roomId, userId, now, /* ③ */);
+    return new Visit(inserted, touched > 0);
+}
 ```
-tx1  INSERT IGNORE (이미 있는 행) → 그 행에 /* ① */ 락
-tx2  INSERT IGNORE (이미 있는 행) → 같은 행에 /* ① */ 락   ← 왜 둘 다 성공? /* ② */
-tx1  UPDATE 같은 행 → /* ③ */ 락 필요 → tx2 때문에 대기
-tx2  UPDATE 같은 행 → /* ③ */ 락 필요 → tx1 때문에 대기
-→ /* ④ 네 조건 중 무엇이 성립했고, 고친 방법은 무엇을 깼나 */
+
+### 2단계 — 뼈대만 보고 본문
+
+리포지토리 쿼리 둘과 `record` 본문, 호출부의 실패 처리를 채워라.
+
+```java
+public interface TalkVisitorRepository extends JpaRepository<TalkVisitor, TalkVisitorId> {
+
+    boolean existsByRoomIdAndUserId(Long roomId, Long userId);
+
+    // (room_id, user_id) 가 없을 때만 넣는다
+    int insertIgnore(Long roomId, Long userId, LocalDateTime now);
+
+    // 마지막 입장이 notBefore 보다 오래됐거나 없을 때만 now 로 갱신 → 1이면 알린다
+    int touchEnteredIfStale(Long roomId, Long userId, LocalDateTime now, LocalDateTime notBefore);
+}
+
+// TalkVisitTracker
+@Transactional(propagation = Propagation.REQUIRES_NEW)
+public Visit record(Long roomId, Long userId, LocalDateTime now, Duration cooldown) { }
+
+// TalkService — 기록이 실패해도 방 화면은 열려야 한다
+public TalkRoomResponse getRoom(Long roomId, User me) {
+    Visit visit = /* 여기 */ ;
+    ...
+}
 ```
 
 ### 3단계 — 처음부터
 
-요구사항: 운영 로그에 `Deadlock found when trying to get lock` 이 찍혔다. **원인을 찾는 순서**를 5단계로 쓰고, 「고리의 반대편 문장이 로그에 없을 때」 할 일을 적어라.
+요구사항: 먼저 **데드락이 나는 버전**(무조건 `INSERT IGNORE` 후 `UPDATE`)을 쓰고, 두 요청의 락 타임라인을 주석으로 그려라(어느 줄에서 어떤 락을 잡고 누구를 기다리나).
+그다음 **고친 버전**을 쓰고, 네 조건 중 무엇을 깼는지 주석 한 줄.
 
 ---
 
-## 단원 5. 트랜잭션 경계
+## 단원 5. 트랜잭션 경계 — 커밋 뒤에 알리기
 
-### 1단계 — 이해
-
-5-1. 「락은 커밋까지 안 놓는다」의 정식 이름은? 그래서 트랜잭션 길이가 왜 중요해지나?
-
-5-2. 트랜잭션 안에서 AI·외부 API 를 부르면 안 되는 이유 두 가지(자원 관점, 결과 관점).
-
-5-3. 알림을 저장하고 `@Async` 푸시가 안 읽은 개수를 세면 하나 모자랐다. 왜? 어떻게 고쳤나?
-
-5-4. `REQUIRES_NEW` 를 부르면 바깥 트랜잭션은 어떻게 되나? 바깥이 쥔 락을 안쪽이 기다리면?
-
-5-5. `@Async` 로 넘긴 작업은 바깥 트랜잭션에 참여하나? 이유는?
-
-### 2단계 — 빈칸
-
-트랜잭션이 있으면 커밋 뒤에, 없으면 바로 실행하는 헬퍼를 완성하라.
+### 1단계 — 빈칸
 
 ```java
 private void afterCommit(Runnable task) {
-    if (/* ① 지금 트랜잭션 동기화가 켜져 있나 */) {
+    if (/* ① */) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void /* ② */() {
@@ -207,38 +225,72 @@ private void afterCommit(Runnable task) {
 }
 ```
 
+### 2단계 — 뼈대만 보고 본문
+
+알림을 저장하고 푸시를 보낸다. 푸시의 배지 숫자(안 읽은 개수)에 **방금 저장한 알림이 포함돼야** 한다. 본문을 채워라.
+
+```java
+@Service
+@RequiredArgsConstructor
+public class NotificationDispatcher {
+    private final NotificationRepository notificationRepository;
+    private final PushService pushService;          // sendToUser 는 @Async, 안에서 안 읽은 개수를 센다
+
+    @Transactional
+    public void dispatch(Long userId, String message) { }
+
+    private void afterCommit(Runnable task) { }
+}
+```
+
 ### 3단계 — 처음부터
 
-요구사항: 「가입 → 회원 저장 → AI 로 페르소나 생성(40초) → 저장 → 가입 축하 푸시」를 트랜잭션 경계를 그어 설계하라.
-어디서 트랜잭션이 시작·끝나는지, AI 호출과 푸시는 어디에 두는지, 가입 보상 적립이 실패해도 가입은 살아야 한다는 조건까지.
+요구사항: 「가입 → 회원 저장 → AI 로 페르소나 생성(최대 40초) → 페르소나 저장 → 가입 축하 푸시」 + 「가입 보상 적립(실패해도 가입은 유지)」을 클래스·메서드로 짜라.
+AI 호출은 어떤 트랜잭션 안에도 없어야 하고, 푸시는 저장 커밋 뒤여야 한다. 트랜잭션이 시작·끝나는 곳을 주석으로 표시.
 
 ---
 
-## 단원 6. 인덱스와 실행 계획
+## 단원 6. 인덱스와 실행 계획 — 필요한 칸만, 등호로
 
-### 1단계 — 이해
+### 1단계 — 빈칸
 
-6-1. InnoDB 에서 「테이블 데이터」는 어디에 어떤 모양으로 저장되나?
+홈 카드에는 후보의 **성격 한 줄**만 필요하다. 페르소나 엔티티(LONGTEXT 9칸)를 통째로 읽지 않게 채워라.
 
-6-2. 세컨더리 인덱스의 리프에는 무엇이 들어 있나? 세컨더리로 찾아 행 전체가 필요하면 몇 번 찾나? 그걸 한 번으로 줄이는 인덱스는?
+```java
+public interface PersonaCardView {
+    Long getUserId();
+    String /* ① */();
+}
 
-6-3. 홈이 가끔 5초 넘게 멈췄던 원인과 처리를 「버퍼 풀」「페이지」라는 말을 써서 설명하라.
+public interface PersonaRepository extends JpaRepository<Persona, Long> {
 
-6-4. 복합 인덱스 `(round, rank)` 가 `rank` 까지 범위를 좁히려면 `round` 조건이 어떤 모양이어야 하나?
-
-### 2단계 — 빈칸
-
-아래 실행 계획 한 줄을 읽고 빈칸을 채워라.
-
+    @Query("SELECT p.user.id AS /* ② */, p.personality AS /* ③ */ " +
+           "FROM Persona p WHERE p.user.id IN :userIds")
+    List</* ④ */> findCardViews(@Param("userIds") Collection<Long> userIds);
+}
 ```
-EXPLAIN:  type=range  key=idx_user_id  used_key_parts=[user_id]  rows=5,720,910  filtered=100  Extra=Using where
+
+### 2단계 — 뼈대만 보고 본문
+
+아래 DELETE 는 `(round, rank)` 복합 인덱스가 있는데도 `user_id` 인덱스로 570만 행을 훑었다. 지우는 대상은 그대로 두고, **회차마다 `=` 로 묻고 반복은 코드가 하도록** 바꿔라.
+
+```sql
+-- 원래
+DELETE FROM saved_numbers
+WHERE round <= :cutoff AND rank IS NULL AND user_id BETWEEN 1 AND 100
+LIMIT 10000;
 ```
 
-- 접근 방식은 /* ① */ 이고, 고른 인덱스는 /* ② */ 다.
-- 읽을 것으로 추정한 행은 약 /* ③ */ 행이다.
-- `Using where` 는 /* ④ */ 라는 뜻이다.
-- 복합 인덱스 `(round, rank)` 가 있는데도 이 계획이 나쁜 이유는 /* ⑤ */ 다.
+```java
+public void purge(int cutoff) {
+    // MIN(round) 부터 cutoff 까지 회차마다, 1만 건 지워지면 같은 회차 다시
+}
+
+// 회차 하나에서 최대 1만 건. 옵티마이저가 다른 인덱스를 고르지 못하게
+int deleteRoundBatch(int round);
+```
 
 ### 3단계 — 처음부터
 
-요구사항: 「느린 쿼리를 받았을 때」 확인 순서를 쓰라 — 무엇을 재고, `EXPLAIN` 에서 어느 칸을 보고, 어떤 순서로 고칠지(인덱스 추가 전에 먼저 볼 것 포함).
+요구사항: 「홈 테마 화면은 후보의 축 점수 4개만 쓴다」. 필요한 칸만 읽는 프로젝션 + 리포지토리 메서드를 쓰고,
+이 조회를 `EXPLAIN` 했을 때 **기대하는 결과**(어느 인덱스, `type`, `Extra` 에 무엇이 나오면 좋은가)를 주석으로 적어라.

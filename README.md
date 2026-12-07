@@ -272,7 +272,7 @@ Google Ads·TikTok 광고비를 매일 당겨와 베리 매출과 합쳐 **ROAS�
 - [`docs/design/ad-spend.md`](./docs/design/ad-spend.md) — 광고비 연동 설계
 
 **손으로 다시 짜 보기** — `practice/`
-- [`practice/`](./practice/README.md) — 포폴에 쓴 것을 보지 않고 다시 설명하고 짜 보는 문제집(1 이해 · 2 빈칸 · 3 처음부터)과 답지. DB 동시성 6단원, 스케줄러·비동기 2단원부터
+- [`practice/`](./practice/README.md) — 포폴에 쓴 것을 보지 않고 다시 설명하고 짜 보는 손코딩 문제집(단원마다 1 빈칸 · 2 뼈대만 보고 본문 · 3 처음부터)과 답지. DB 동시성 6단원, 스케줄러·비동기 2단원부터
 
 **운영·인프라** — `docs/ops/`
 - [`docs/ops/troubleshooting.md`](./docs/ops/troubleshooting.md) — 실운영 트러블슈팅 34건
