@@ -550,6 +550,31 @@ Boot 의 기본 스케줄러는 **조건부**입니다. `@EnableScheduling` 이 
 - 한 작업은 대기열에 한 장뿐이라 **같은 작업이 두 스레드에서 겹쳐 돌지는 않습니다**(앞 실행이 끝나야 다시 들어감).
 - N = 1 이면 앞 작업이 50초 걸릴 때 그 뒤 작업은 전부 50초를 기다립니다.
 
+### 개념 3 — 어떤 타입으로 찾나: `TaskScheduler` 계층과 「이름」의 역할
+
+```
+[Spring — 약속]  TaskScheduler (인터페이스)  schedule(작업, 트리거) · scheduleWithFixedDelay · scheduleAtFixedRate
+                   ├ ThreadPoolTaskScheduler   ← 이번에 쓴 것. extends ExecutorConfigurationSupport(이름·생명주기·종료)
+                   ├ SimpleAsyncTaskScheduler  ← 가상 스레드용(extends SimpleAsyncTaskExecutor). fixedDelay 는 한 스레드
+                   └ ConcurrentTaskScheduler   ← 이미 있는 JDK 실행기를 감쌈
+
+[JDK — 엔진]     ThreadPoolTaskScheduler 가 필드로 들고 있음(상속이 아니라 합성)
+                   ScheduledExecutorService = ScheduledThreadPoolExecutor
+                     extends ThreadPoolExecutor → AbstractExecutorService → ExecutorService → Executor
+                   대기열 관리·스레드 생성·실행은 여기서. setPoolSize(8) 은 이 실행기의 코어 스레드 수로 넘어간다
+```
+
+(Spring 6.2.19 · JDK 21 클래스를 `javap` 로 열어 확인)
+
+- Framework 가 `@Scheduled` 용 스케줄러를 찾을 때도, Boot 가 물러날지 볼 때도 **인터페이스 타입(`TaskScheduler`)** 으로 셉니다.
+  하트비트 스케줄러도 같은 타입이라 「여럿」으로 세어지고, 그래서 **이름(②)으로 골라야** 합니다.
+- **오버라이드가 아닙니다.** Boot 는 기본 `taskScheduler` 를 아예 만들지 않았고(back-off), 우리는 그 **빈자리를 같은 이름으로 채웠습니다.**
+  같은 이름 빈을 두 번 등록해 덮어쓰는 건 Boot 기본 설정에서 금지라(`allow-bean-definition-overriding=false`) 기동 오류가 납니다.
+- **이름을 다르게 하면 아무 효과가 없습니다.** 예컨대 `mySched` 로 만들면 빈이 셋이 될 뿐 ①②에서 골라지지 않아 ③(1스레드)으로 돌아갑니다 —
+  만들어지기만 하고 아무도 안 쓰는 빈이 됩니다. 이 수정의 핵심은 사실상 이름 한 줄입니다.
+- **설정 파일로는 안 됩니다.** `spring.task.scheduling.pool.size` 는 Boot 가 기본 스케줄러를 **만들 때** 읽는 값이라, 이미 물러난 우리 앱에선
+  넣어도 아무 일도 일어나지 않습니다. 그래서 빈을 직접 만들었습니다.
+
 ### 왜 한 줄이었나 — 기본값부터 한 줄이었고, 8월의 빈은 경로만 바꿨다
 
 처음엔 「8월 웹소켓 하트비트용 스케줄러 빈을 등록해서 Boot 기본값이 물러났기 때문」이라고 결론 냈습니다. 경로는 맞지만 원인으로는
