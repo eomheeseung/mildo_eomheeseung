@@ -271,6 +271,9 @@ Google Ads·TikTok 광고비를 매일 당겨와 베리 매출과 합쳐 **ROAS�
 - [`docs/design/berry-ledger.md`](./docs/design/berry-ledger.md) — 베리 원장 설계 상세
 - [`docs/design/ad-spend.md`](./docs/design/ad-spend.md) — 광고비 연동 설계
 
+**손으로 다시 짜 보기** — `practice/`
+- [`practice/`](./practice/README.md) — 포폴에 쓴 것을 보지 않고 다시 설명하고 짜 보는 문제집(1 이해 · 2 빈칸 · 3 처음부터)과 답지. DB 동시성 6단원, 스케줄러·비동기 2단원부터
+
 **운영·인프라** — `docs/ops/`
 - [`docs/ops/troubleshooting.md`](./docs/ops/troubleshooting.md) — 실운영 트러블슈팅 34건
 - [`docs/ops/pitfalls.md`](./docs/ops/pitfalls.md) — **실제로 밟은 함정** (프록시·플러시 시점·전 칼럼 UPDATE·락·없는 행의 갭 락·운영 데드락 사례와 깬 조건·ThreadLocal·`@Async`와 커밋 순서·`REQUIRES_NEW` 와 바깥 잠금·`@Scheduled` 가 스레드 하나로 떨어진 이유와 `@Async` 는 왜 반대 답인가·설정 변경의 영향 범위·지표 오염)
