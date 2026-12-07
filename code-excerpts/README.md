@@ -60,6 +60,7 @@
 |---|---|
 | `ManagementPortSecurity.java` | 모니터링 지표 엔드포인트 — **관리 포트를 127.0.0.1 로 분리**하고, 보안 규칙을 경로가 아니라 **요청이 들어온 포트**로 갈라 설정이 빠지면 닫힌 쪽으로 실패하게 |
 | `SchedulingConfig.java` | `@Scheduled` 스케줄러를 **이름(`taskScheduler`)으로 명시** — 기본값이 사실상 한 줄이라 25개 작업이 스레드 하나에 줄 서던 것, 가상 스레드 스케줄러도 `fixedDelay` 는 한 스레드라 플랫폼 스레드 풀(8)을 고른 이유(함정 C-7) |
+| `AsyncConfig.java` | `@Async` 실행기를 **이름(`taskExecutor`)으로 명시한 가상 스레드 실행기** — 실행기 빈이 여럿이라 호출마다 새 플랫폼 스레드(상한 없음)로 떨어지던 것, 같은 원인인데 `@Scheduled` 와 반대로 가상 스레드를 고른 이유, pinning 확인(함정 C-8) |
 | `monitoring/config.alloy` | 운영 서버 수집기 설정 — 로그 멀티라인 묶음·레벨 라벨, 서버 자원, Spring 지표를 사설망으로 **push** |
 
 ---
