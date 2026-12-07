@@ -14,8 +14,10 @@ import java.time.LocalDateTime;
  * {@code freeBalance}는 유효한 {@link TokenGrant#getRemaining()} 합과 동기화되는 캐시값이다
  * (조회 성능을 위해 집계값을 들고 있으며, 만료 배치/차감 시 동기화).</p>
  *
- * <p>동시 차감으로 인한 이중차감을 막기 위해 {@code @Version} 낙관적 락을 둔다.
- * 강한 일관성이 필요한 차감 경로는 {@code findByUserIdForUpdate}(비관적 락)를 사용한다.</p>
+ * <p><b>동시 갱신은 비관적 락이 막는다.</b> 적립·차감·회수·만료 모든 경로가 {@code findByUserIdForUpdate}
+ * ({@code SELECT … FOR UPDATE})로 읽어 줄을 선다(낙관적 락에서 번복 — 재시도가 없어 충돌이 곧 지급 유실이었다).
+ * {@code @Version} 은 그 위의 <b>안전망</b>이다 — 누가 나중에 락 없이 읽고 고치는 경로를 만들면 값이 조용히 사라지는 대신
+ * 예외가 난다. 계정이 아직 없을 때의 생성은 유니크 키 + {@code INSERT IGNORE} 가 맡는다(갭 락 데드락 회피).</p>
  */
 @Entity
 @Table(name = "token_account",
@@ -44,7 +46,7 @@ public class TokenAccount {
     @Builder.Default
     private int freeBalance = 0;
 
-    /** 낙관적 락 버전 (동시 차감 이중차감 방지). */
+    /** 버전 — 비관적 락 밖에서 잘못 고치는 경로가 생겼을 때의 안전망(주력 동시성 제어는 FOR UPDATE). */
     @Version
     @Column(name = "version")
     private Long version;

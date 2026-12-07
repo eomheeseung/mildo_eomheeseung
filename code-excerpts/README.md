@@ -8,7 +8,7 @@
 | 파일 | 무엇을 보나 |
 |---|---|
 | `TokenLedgerService.java` | 인앱 재화 원장 — 유상/무상 적립, FIFO 만료 로트, 혼합 차감, 멱등 |
-| `TokenAccount.java` | **`@Version` 낙관적 락** — 동시 차감 이중차감 방지 |
+| `TokenAccount.java` | 잔액 계정 — 동시 갱신은 **비관적 락(`FOR UPDATE`)**, `@Version` 은 락 밖 경로를 잡는 안전망, 사용자당 1행 유니크 |
 | `ChargeReceiptVerifier.java` | 결제 검증 **디스패처** — platform으로 플랫폼별 검증기에 위임(격리) |
 | `AppleChargeReceiptVerifier.java` | Apple **StoreKit2 JWS 오프라인 서명검증** (x5c 체인 → Apple Root CA, 샌드박스/운영 라우팅) |
 | `TokenChargeService.java` | 충전 검증→적립 오케스트레이션 + **환불 회수(clawback)** — 이미 소진 시 잔액이 음수(빚)가 될 수 있음 |

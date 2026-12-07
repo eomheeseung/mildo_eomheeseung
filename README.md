@@ -65,7 +65,7 @@ DB 스키마 설계, 결제/재화 시스템, 본인인증·회원가입 게이�
 | 주제 | 무엇을 했나 | 어디 |
 |---|---|---|
 | **트랜잭션 경계** | AI 호출(40초)이 트랜잭션 안에서 DB 커넥션을 붙잡던 것을 걷어냄(점유 22.5초 → 0초), 커밋 뒤에 보내기(`afterCommit`), `REQUIRES_NEW` 가 바깥 잠금을 기다리는 함정 | 결정 §3·§16·§18·§28, 장애 §18·§26, 함정 C |
-| **동시성·락** | 낙관적 락 + 재시도 없음 = 지급 유실 → 비관적 락으로 번복, 다중 락 순서 고정(데드락), 「없는 행은 잠글 수 없다」 | 결정 §5, 장애 §9, 함정 D-1 |
+| **동시성·락** | 낙관적 락 + 재시도 없음 = 지급 유실 → 비관적 락으로 번복, 다중 락 순서 고정(데드락), 「없는 행은 잠글 수 없다」(갭 락 데드락 — 유니크 위반만 찾아 「0건」이라 오판했던 것까지) | 결정 §5, 장애 §9, 함정 D-1·D-3 |
 | **멱등성** | 멱등을 코드 분기가 아니라 DB 제약으로 — 유니크·`INSERT IGNORE`·조건부 UPDATE 한 문장으로 「자격 차지」, 재가입 파밍을 막는 사람 단위 멱등키 | 결정 §4·§19·§24, 장애 §24·§27, 함정 D-2 |
 | **JPA 동작** | N+1(페치 조인·DTO 직접 조회), 쓰기 지연과 flush 시점, 전 칼럼 UPDATE 가 남의 칼럼을 덮음, IDENTITY 키와 `save()` 순서 | 함정 A·B, 장애 §27·§32 |
 | **비동기·가상 스레드** | 긴 AI 요청을 `202 + 상태 조회`로, 가상 스레드에서 사라진 동시 실행 상한을 세마포어로, 응답 대기 초과는 재시도 안 함, 외부 대기 시간 상한 | 결정 §1·§21·§34·§39, 장애 §21·§29 |
@@ -272,7 +272,7 @@ Google Ads·TikTok 광고비를 매일 당겨와 베리 매출과 합쳐 **ROAS�
 
 **운영·인프라** — `docs/ops/`
 - [`docs/ops/troubleshooting.md`](./docs/ops/troubleshooting.md) — 실운영 트러블슈팅 34건
-- [`docs/ops/pitfalls.md`](./docs/ops/pitfalls.md) — **실제로 밟은 함정** (프록시·플러시 시점·전 칼럼 UPDATE·락·ThreadLocal·`@Async`와 커밋 순서·`REQUIRES_NEW` 와 바깥 잠금·설정 변경의 영향 범위·지표 오염)
+- [`docs/ops/pitfalls.md`](./docs/ops/pitfalls.md) — **실제로 밟은 함정** (프록시·플러시 시점·전 칼럼 UPDATE·락·없는 행의 갭 락·ThreadLocal·`@Async`와 커밋 순서·`REQUIRES_NEW` 와 바깥 잠금·설정 변경의 영향 범위·지표 오염)
 - [`docs/ops/scale-out-readiness.md`](./docs/ops/scale-out-readiness.md) — **서버가 N대가 되면** (한 대라서 공짜로 얻던 것 — 실행 한 번·메모리 하나·디스크와 연결 하나 — 을 범주별로 전수 점검. DB 제약으로 막아 둔 곳은 N대에서도 안전, 「읽고 → 하고 → 표시」 스케줄러는 먼저 차지하는 방식으로, 틀려도 되는 캐시와 틀리면 안 되는 한도·상태를 나눔, 채팅 브로커 중계·SSE pub/sub·오브젝트 스토리지, 늘리는 날의 순서)
 - [`docs/ops/monitoring-infra.md`](./docs/ops/monitoring-infra.md) — **운영 모니터링 구축기** (사무실 PC 한 대 + Tailscale 사설망 + Grafana·Loki·Prometheus·Uptime Kuma, 수집기 push 구조, Spring 지표를 관리 포트로 분리, 밟은 함정 13가지, 스크린샷 포함)
 - [`docs/ops/shared-db-neighbor-query.md`](./docs/ops/shared-db-neighbor-query.md) — **공용 DB 이웃 서비스의 DELETE 분석** (우리 서비스 코드가 아닌 이웃 서비스 배치가 백업 잠금을 거쳐 공용 DB 쓰기를 멈춘 사례. 범위 조건 + LIMIT 에서 옵티마이저가 엉뚱한 인덱스를 고른 원리, 복합 인덱스를 `=` 로 타게 바꾼 수정안, 운영·로컬 재현 전후 측정)

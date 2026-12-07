@@ -294,8 +294,7 @@ public class TokenLedgerService {
             }
         }
 
-        TokenAccount account = tokenAccountRepository.findByUserIdForUpdate(userId)
-                .orElseGet(() -> tokenAccountRepository.save(TokenAccount.builder().userId(userId).build()));
+        TokenAccount account = getOrCreateAccount(userId); // 없는 계정의 갭 락 데드락 회피(2026-12)
 
         // 유상 적립 회수 — 이미 소진했다면 음수 허용(빚). 무상(보너스) 잔액은 건드리지 않는다.
         account.setPaidBalance(account.getPaidBalance() - amount);
@@ -356,10 +355,19 @@ public class TokenLedgerService {
      *
      * <p>차감({@code spend})·회수({@code clawback})는 원래 이 방식이었고 적립만 빠져 있었다.
      * 락으로 직렬화하면 뒤 트랜잭션이 갱신된 값을 다시 읽으므로 충돌 자체가 성립하지 않는다.</p>
+     *
+     * <p><b>계정이 아직 없을 때(2026-12).</b> 예전 {@code findByUserIdForUpdate(...).orElseGet(save)} 는 행이 없으면
+     * REPEATABLE READ 에서 <b>갭 락</b>을 잡는데, 갭 락끼리는 서로 막지 않는다. 가입 직후 첫 적립 두 건(출석·이벤트)이
+     * 둘 다 통과해 INSERT 에서 <b>데드락</b>이 났다(운영 5개월 2회, 출석 보상 1건 누락).
+     * 그래서 잠그지 않는 존재 확인으로 가르고, 없을 때만 {@code INSERT IGNORE} 로 행을 먼저 확보한 뒤 잠근다.
+     * 이미 있는 계정에 INSERT IGNORE 를 부르지 않는 이유 — 중복 키는 공유 락을 잡아, 동시 두 건이 공유 락을 쥔 채
+     * 서로의 배타 락을 기다리는 새 데드락이 된다. → pitfalls D-3</p>
      */
     private TokenAccount getOrCreateAccount(Long userId) {
+        if (!tokenAccountRepository.existsByUserId(userId)) {
+            tokenAccountRepository.insertIgnore(userId, LocalDateTime.now());
+        }
         return tokenAccountRepository.findByUserIdForUpdate(userId)
-                .orElseGet(() -> tokenAccountRepository.save(
-                        TokenAccount.builder().userId(userId).build()));
+                .orElseThrow(() -> new IllegalStateException("베리 계정 확보 실패: userId=" + userId));
     }
 }
