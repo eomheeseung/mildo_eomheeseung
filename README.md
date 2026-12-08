@@ -235,7 +235,7 @@ Google Ads·TikTok 광고비를 매일 당겨와 베리 매출과 합쳐 **ROAS�
 
 문서: [`docs/ops/troubleshooting.md`](./docs/ops/troubleshooting.md)
 
-실서비스를 운영하며 진단·해결한 사례 34건을 정리했습니다. 예시:
+실서비스를 운영하며 진단·해결한 사례 35건을 정리했습니다. 예시:
 - **홈이 가끔 5초 넘게 멈춤** — 카드 한 줄을 위해 후보 수백 명의 페르소나 JSON 9칸(평균 10.8KB)을 통째로 읽고 있었음. 쓰는 칸만 조회해 데이터 −89%, 운영 5초 초과 하루 26.7 → 15~18건
 - **카카오 무응답에 로그인이 30초 뒤 500** — 공용 `RestTemplate` 대기 무제한 + 트랜잭션 안 외부 호출. 연결 3초·응답 10초, 광고 수집 배치도 「조회는 밖, 저장만 짧게」로 분리
 - **보낸 말이 AI 입력에 두 번** — `IDENTITY` 키는 `save()` 순간 INSERT 되어 같은 트랜잭션의 조회가 방금 저장한 메시지를 읽음(AI 에이전트 파이프라인이 찾아 고친 건)
@@ -275,7 +275,7 @@ Google Ads·TikTok 광고비를 매일 당겨와 베리 매출과 합쳐 **ROAS�
 - [`practice/`](./practice/README.md) — 포폴에 쓴 것을 보지 않고 다시 설명하고 짜 보는 손코딩 문제집(단원마다 1 빈칸 · 2 뼈대만 보고 본문 · 3 처음부터)과 답지. DB 동시성 6단원, 스케줄러·비동기 2단원부터
 
 **운영·인프라** — `docs/ops/`
-- [`docs/ops/troubleshooting.md`](./docs/ops/troubleshooting.md) — 실운영 트러블슈팅 34건
+- [`docs/ops/troubleshooting.md`](./docs/ops/troubleshooting.md) — 실운영 트러블슈팅 35건
 - [`docs/ops/pitfalls.md`](./docs/ops/pitfalls.md) — **실제로 밟은 함정** (프록시·플러시 시점·전 칼럼 UPDATE·락·없는 행의 갭 락·운영 데드락 사례와 깬 조건·ThreadLocal·`@Async`와 커밋 순서·`REQUIRES_NEW` 와 바깥 잠금·`@Scheduled` 가 스레드 하나로 떨어진 이유와 `@Async` 는 왜 반대 답인가·설정 변경의 영향 범위·지표 오염)
 - [`docs/ops/scale-out-readiness.md`](./docs/ops/scale-out-readiness.md) — **서버가 N대가 되면** (한 대라서 공짜로 얻던 것 — 실행 한 번·메모리 하나·디스크와 연결 하나 — 을 범주별로 전수 점검. DB 제약으로 막아 둔 곳은 N대에서도 안전, 「읽고 → 하고 → 표시」 스케줄러는 먼저 차지하는 방식으로, 틀려도 되는 캐시와 틀리면 안 되는 한도·상태를 나눔, 채팅 브로커 중계·SSE pub/sub·오브젝트 스토리지, 늘리는 날의 순서)
 - [`docs/ops/monitoring-infra.md`](./docs/ops/monitoring-infra.md) — **운영 모니터링 구축기** (사무실 PC 한 대 + Tailscale 사설망 + Grafana·Loki·Prometheus·Uptime Kuma, 수집기 push 구조, Spring 지표를 관리 포트로 분리, 밟은 함정 13가지, 스크린샷 포함)
