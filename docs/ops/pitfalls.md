@@ -205,6 +205,17 @@ activityLogRepository.save(ActivityLog.builder().user(userRef)...build());
 `getReferenceById`는 **프록시만 만듭니다.** 프록시도 id 는 알고 있으므로 INSERT 에 필요한 것은
 다 있습니다. `findById`였다면 로그 한 건마다 **SELECT + INSERT 두 방**이 나갔을 것입니다.
 
+**SELECT 는 누가 요구하나 — 층을 나눠 보면**
+
+| 층 | INSERT 에 필요한 것 | SELECT 가 필요한가 |
+|---|---|---|
+| DB | `user_id` 값 하나. 그 회원이 있는지는 DB 가 FK 로 직접 검사한다 | 아니다 |
+| JPA 매핑 | 필드가 `User user` 라 **User 객체**를 넣어야 한다 | 객체를 얻는 방법에 따라 다르다 |
+| ┗ `findById` | 영속성 컨텍스트에 없으면 SELECT 해서 진짜 객체를 만든다(이미 있으면 안 감) | 예 |
+| ┗ `getReferenceById` | id 만 든 프록시를 만든다 | 아니다 |
+
+즉 SELECT 는 DB 가 아니라 **「연관을 객체로 매핑했다」는 JPA 쪽 선택의 비용**이고, 프록시는 그 비용을 없애려고 JPA 가 주는 도구입니다. 연관 없이 `Long userId` 칼럼으로 매핑한 표는 처음부터 이 문제가 없습니다(대신 조인·FK 를 코드가 안 지켜 준다).
+
 대가는 있습니다 — 그 id 의 회원이 없어도 그 자리에서 안 터지고 **INSERT 시점에 FK 위반**으로
 터집니다. 로그 저장은 실패해도 본 흐름을 막지 않아야 하므로 받아들일 만한 거래였습니다.
 
