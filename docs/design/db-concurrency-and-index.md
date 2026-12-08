@@ -324,6 +324,38 @@ EXPLAIN:  type=range  key=idx_user_id  used_key_parts=[user_id]  rows=5,720,910 
 `(회차, 등수)` 복합 인덱스가 있는데도 `user_id` 인덱스로 570만 행을 훑겠다는 계획이었습니다. 조건은 요구사항과 1:1 로 맞았지만, 1만 건씩 반복하는 동안
 **남는 행이 찾는 길 앞에 쌓이는** 구조였습니다. 「어떤 조건으로 거르나」보다 「반복할 때 남는 데이터가 길을 막지 않나」를 봐야 했습니다.
 
+### 실습 1 — 복합 인덱스 `(user_id, view_date)` 에 세 가지 조건
+
+로컬 MySQL 8.0 의 조회 기록 표(132행)에 실제로 돌린 결과입니다. 같은 표에는 유니크 `(user_id, viewed_user_id, view_date)` 와 `(viewed_user_id)` 인덱스도 있습니다.
+
+| 쿼리 | type | key | key_len | rows | Extra |
+|---|---|---|---|---|---|
+| ① `user_id=59 AND view_date='2026-12-01'` | `ref` | `idx_profile_view_user_date` | **11** | 8 | — |
+| ② `view_date='2026-12-01'` | `ALL` | — | — | 116 | `Using where` |
+| ③ `user_id=59 AND view_date>='2026-11-25'` | `range` | `idx_profile_view_user_date` | **11** | 14 | `Using index condition` |
+| ③ + `ORDER BY view_date DESC LIMIT 5` | `range` | 〃 | 11 | 14 | `… Backward index scan` |
+| ② 를 `SELECT id` 로 | `range` | 〃 | 11 | 14 | `Using index for skip scan` |
+
+읽는 법:
+- **`key_len` 으로 복합 인덱스를 몇 칼럼까지 썼는지 안다.** `user_id`(BIGINT) 8바이트 + `view_date`(DATE) 3바이트 = 11. ①③ 모두 두 칼럼을 다 썼다. 8 이었다면 앞 칼럼만 쓴 것이다.
+- ② 는 앞 칼럼에 조건이 없어 내려갈 구간을 못 정하고 **표 전체(`ALL`)** 를 읽은 뒤 거른다(`filtered=10%` — 116행 읽고 1할만 남을 거라는 추정).
+- ③ 은 범위인데도 「`=` 앞 + 범위 뒤」라 `rows=14` 가 실제 결과 14행과 같다. 훑는 행 = 결과 행. `ORDER BY view_date DESC` 를 붙여도 **인덱스를 거꾸로 읽어** 정렬을 따로 안 한다(`Using filesort` 없음).
+- `Using index condition` 은 인덱스에 든 칼럼 조건을 **행을 읽기 전에** 인덱스 단계에서 먼저 거른다는 표시(ICP).
+- 마지막 줄은 MySQL 8 의 **스킵 스캔** — 앞 칼럼 값 종류가 적으면(여기선 회원 7명) 「user_id 마다 한 번씩 내려가기」로 ② 를 흉내 낸다. 필요한 칼럼이 인덱스에 다 있을 때(`SELECT id`)만 골랐다. **운영 MariaDB 10 에는 이 기능이 없고**, 앞 칼럼 값이 많으면 MySQL 도 안 쓴다 — 기대고 설계하면 안 된다.
+
+### 실습 2 — 운영에서 직접 본 전후 (장애 §35)
+
+| 문장 | 전 | 후 |
+|---|---|---|
+| 토큰만으로 찾는 DELETE | `type=index` `rows=829` — 유니크 `(user_id, token)` 리프 전체 | `type=ref` `key=idx_device_tokens_token` `rows=1` |
+| 푸시 기록 `user_id` DELETE | `ALL` (수만 행) | `ref` `rows=19` |
+| 분석 기록 `from_user_id OR to_user_id` | 한쪽 인덱스가 없어 `ALL` | `index_merge` `Using sort_union(…)` `rows=34` |
+| 조회 기록 `user_id OR viewed_user_id` | 〃 | `index_merge` `rows=22` |
+
+`OR` 는 인덱스 하나로 양쪽을 다 좁힐 수 없어, **칼럼마다 인덱스를 따로 타서 합치는** `index_merge` 로 간다. 한쪽이라도 앞자리 인덱스가 없으면 이 길이 막혀 표 전체로 간다. 로컬에서도 `DELETE … WHERE user_id=? OR viewed_user_id=?` 가 `index_merge`, `sort_union(유니크, idx_profile_view_viewed_user)` 로 나왔다 — `user_id` 쪽은 유니크의 앞자리를 빌려 썼다.
+
+**`EXPLAIN` 은 쓰기 문장에도 그대로 붙는다.** `EXPLAIN DELETE …`·`EXPLAIN UPDATE …` 는 실행하지 않고 계획만 보여 준다(MariaDB 의 `ANALYZE` 는 실제로 실행하니 운영에선 쓰지 않는다). 쓰기 문장의 `rows` 는 곧 **잠길 레코드 수의 추정**이다.
+
 ---
 
 ## 6. 아직 남은 문제
