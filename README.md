@@ -265,6 +265,7 @@ Google Ads·TikTok 광고비를 매일 당겨와 베리 매출과 합쳐 **ROAS�
 **설계** — `docs/design/`
 - [`docs/design/architecture.md`](./docs/design/architecture.md) — 시스템/도메인 구조
 - [`docs/design/engineering-decisions.md`](./docs/design/engineering-decisions.md) — **왜 그렇게 했나** (JDK 21·HTTP·트랜잭션·코딩 정책, 휴면 후보 제외·조회 알림 묶음·진 A/B 실험·일치율 배지, 사진 흐리기·공개 판정 — 순서가 곧 정책, 「지금 목록 안」은 저장하지 않는 메모리 판정)
+- [`docs/design/exceptions-and-transactions.md`](./docs/design/exceptions-and-transactions.md) — **예외와 트랜잭션** (예외가 프록시를 지나가는 순간 롤백이 정해진다, 전파별로 바깥이 살아남는 경우, checked 예외는 커밋된다, catch 범위, `ErrorCode` + `CustomException` + `GlobalExceptionHandler` 작성법 — 4xx WARN·5xx ERROR, 중복 키만 409)
 - [`docs/design/db-concurrency-and-index.md`](./docs/design/db-concurrency-and-index.md) — **DB 동시성 제어와 인덱스** (락이 사는 세 층, 격리 수준과 이상 현상 — RR 은 갱신 분실을 못 막는다, InnoDB = 엄격한 2PL + MVCC + 갭 락, 비관·낙관·조건부 UPDATE·유니크 제약을 고른 기준, 트랜잭션 경계, B+트리·버퍼 풀·실행 계획. 단원마다 밀도 적용·생긴 문제·남은 문제)
 - [`docs/design/data-model.md`](./docs/design/data-model.md) — 데이터 모델(ERD)
 - [`docs/design/flows.md`](./docs/design/flows.md) — 주요 플로우(결제·가입 시퀀스)
