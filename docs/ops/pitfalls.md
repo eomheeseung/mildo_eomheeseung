@@ -258,6 +258,33 @@ Page<ActivityLog> findByUserId(Long userId, Pageable pageable);
 **부수 효과로 직렬화 사고도 막힙니다.** 엔티티를 그대로 JSON 으로 내보내도 딸려 나갈 컬렉션이 없고,
 순환 참조로 무한 직렬화될 일도 없습니다.
 
+### 다대다도 같은 원칙 — `@ManyToMany` 대신 연결 엔티티
+
+회원 ↔ 회원 북마크는 다대다입니다. `@ManyToMany` 로 매지 않고 **연결 자체를 엔티티로** 만들어 `@ManyToOne` 두 개로 풀었습니다.
+
+```java
+@Entity
+@Table(name = "bookmarks",
+       uniqueConstraints = @UniqueConstraint(columnNames = {"user_id", "bookmarked_user_id"}))  // 중복은 DB 가 막는다
+public class Bookmark {
+    @ManyToOne(fetch = LAZY) @JoinColumn(name = "user_id")            private User user;            // 북마크한 사람
+    @ManyToOne(fetch = LAZY) @JoinColumn(name = "bookmarked_user_id") private User bookmarkedUser;  // 북마크된 사람
+    private LocalDateTime createdAt;                                                                // 연결 자체의 정보
+}
+```
+
+| `@ManyToMany` 의 문제 | 연결 엔티티로 풀면 |
+|---|---|
+| 중간 테이블을 JPA 가 숨겨 **컬럼을 붙일 곳이 없다**(언제·상태·메모) | 자기 테이블·id·컬럼을 가진 정식 엔티티 |
+| 중간 테이블 기준 정렬·페이징이 어렵다(「최근 북마크순 20개」) | 리포지토리 쿼리 한 줄 |
+| `List` 매핑이면 하나만 빼도 **전부 DELETE 후 다시 INSERT** 하기도 한다 | 한 행 DELETE |
+| 컬렉션이라 N+1·끝없이 느는 문제(A-1·A-3)를 그대로 끌고 온다 | 컬렉션이 없다 |
+
+신고(`Complaint`)·탐색 건너뛰기(`ExploreSkip`)·채팅방(`ChatRoom`)도 같은 모양입니다.
+두 원칙(다대다 금지 + 양방향 최소화)을 합친 결과, 이 프로젝트의 엔티티 관계는 **전부 `@ManyToOne` 단방향**입니다 —
+`@ManyToMany`·`@OneToMany` 모두 0곳(2026-12-09 전체 소스 확인).
+`@OneToMany` 가 맞는 자리는 부모와 생명주기가 묶이고 개수가 적은 자식(주문 ↔ 주문 상품, cascade·orphanRemoval)인데, 밀도에는 그런 묶음이 없습니다.
+
 ---
 
 # B. 쓰기 시점과 영속성 컨텍스트
