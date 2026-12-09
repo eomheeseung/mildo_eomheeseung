@@ -935,6 +935,16 @@ afterCommit(() -> pushService.sendToUser(userId, ...));
 `TransactionTemplate` 으로 **커밋한 다음에** 백그라운드를 띄웁니다. 순서가 반대면 백그라운드가
 자기 작업의 시작 상태를 못 봅니다.
 
+```java
+// AuthService.startAsyncPersona — 바깥에 @Transactional 이 없다
+boolean claimed = txTemplate.execute(status -> { user.setPersonaStatus("ANALYZING"); return true; });  // ← 여기서 커밋
+if (claimed) signupPersonaAsyncService.generate(userId, ...);                                          // ← 커밋 뒤 @Async
+```
+
+⚠️ `txTemplate.execute` 가 커밋하는 건 **바깥에 트랜잭션이 없을 때뿐**입니다. 바깥 메서드에 `@Transactional` 이 붙어 있으면
+기본 전파(REQUIRED)라 그 트랜잭션에 **참여만** 하고, 커밋은 바깥이 끝날 때 합니다 — 그러면 `@Async` 가 또 먼저 돕니다.
+그래서 `signupWithPersona` 는 일부러 `@Transactional` 없이 단계마다 `txTemplate` 으로 끊어 커밋합니다.
+
 > 설계 근거: `engineering-decisions.md` §18 — 앱 아이콘 배지 · §21 — 비동기 가입
 
 ---
