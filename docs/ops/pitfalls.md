@@ -690,25 +690,67 @@ rollback-only 가 되고 catch 에 닿기 전에 **프록시가 커밋하며 예
 
 ## C-2. ThreadLocal 은 스레드를 넘지 않는다
 
-트랜잭션·SecurityContext·HttpServletRequest 가 전부 ThreadLocal 에 있습니다.
-`@Async`로 스레드가 바뀌는 순간 **아무것도 따라가지 않습니다.**
+**ThreadLocal** 은 「스레드마다 따로 있는 전역 변수」입니다. 같은 스레드 안이면 어디서든 꺼내 쓸 수 있어서, 메서드마다
+파라미터로 넘기지 않아도 되는 값을 담습니다. Spring 이 이걸 많이 씁니다.
 
-- 트랜잭션이 없으니 `@Transactional`이 **새 트랜잭션을 엽니다.** `REQUIRED`여도 참여할 부모가 없습니다
-- 요청 정보가 없으니 `RequestUtils.getCurrentIp()`가 **null** 을 반환합니다
+| 담긴 것 | 꺼내는 곳 |
+|---|---|
+| 지금 트랜잭션·DB 연결 | `@Transactional`, 리포지토리 (B-1 의 「같은 트랜잭션에 참여」가 이걸로 된다) |
+| 로그인한 사용자 (`SecurityContext`) | `SecurityContextHolder.getContext()` |
+| 지금 요청 (`HttpServletRequest`) | `RequestContextHolder`, 밀도의 `RequestUtils.getCurrentIp()` |
 
-그래서 활동 로그는 IP·디바이스를 **호출자가 미리 뽑아 파라미터로 넘깁니다.**
+`@Async` 로 스레드가 바뀌는 순간 **이 중 아무것도 따라가지 않습니다.**
+
+- 트랜잭션이 없으니 `@Transactional` 이 **새 트랜잭션을 엽니다.** `REQUIRED` 여도 참여할 부모가 없습니다.
+- 요청 정보가 없으니 `RequestUtils.getCurrentIp()` 가 **null** 입니다.
+- 로그인 정보가 없으니 「지금 사용자」가 **null** 입니다.
+
+### 밀도에서 실제로
+
+**① AI 사용 로그의 사용자 — 알고 받아들인 빈칸.** AI 호출 기록에 사용자를 채우려고 `SecurityContext` 에서 지금 사용자를 읽습니다.
+요청 스레드의 AI 호출은 채워지지만, `@Async`·스케줄러에서 도는 호출(통합 리포트 등)은 스레드가 달라 **user_id 가 null** 로 남습니다.
+코드 주석에 「의도된 한계」로 적어 두었습니다 — 소량이고, 꼭 필요하면 호출하는 쪽이 사용자 id 를 넘기면 됩니다.
+
+**② 활동 로그의 IP — 미리 뽑아 넘긴다.** 활동 로그는 IP·기기 정보를 **호출자가 요청 스레드에서 뽑아 파라미터로** 넘깁니다.
 
 ```java
-activityLogService.logLogin(user.getId(), ipAddress, deviceInfo);
-                                          // ← 호출자가 뽑아서 넘김
+activityLogService.logLogin(user.getId(), ipAddress, deviceInfo);   // ← 호출자가 뽑아서 넘김
 ```
 
-**가장 많이 데는 함정은 순서입니다.** 호출자가 아직 커밋하지 않았는데 비동기 쪽이 먼저 DB 를 읽으면
-호출자가 쓴 것을 못 봅니다. 다른 트랜잭션이기 때문입니다.
-그래서 "커밋 뒤에 뭘 해야 하는 것"은 비동기가 아니라 `afterCommit`으로 잇습니다(C-3).
+원래는 `log()` 가 `@Async` 라고 믿고 한 일이었습니다(실제로는 자기호출로 꺼져 있었다, C-1). 지금은 커밋 뒤 같은 스레드에서 저장하지만,
+이벤트에 값을 실어 두었으므로 나중에 리스너를 비동기로 바꿔도 그대로 맞습니다.
 
-`void` 반환이면 예외도 삼켜집니다. `AsyncUncaughtExceptionHandler`가 받는데,
-이 프로젝트는 `@EnableAsync`만 있고 핸들러 설정이 없어 **기본 동작(로그만)**입니다.
+**③ 직접 만든 ThreadLocal — 넣었으면 반드시 지운다.** AI 클라이언트가 「지금 누구의 AI 호출인가」를 ThreadLocal 로 들고 있습니다.
+
+```java
+try {
+    aiClientFactory.setCurrentUserId(room.getUser().getId());
+    return aiClientFactory.call(...);
+} finally {
+    aiClientFactory.clearCurrentUserId();   // ThreadLocal.remove()
+}
+```
+
+`finally` 에서 지우지 않으면, 스레드를 **재사용하는 풀**(스케줄러 풀 등)에서 다음 작업이 **앞 사람의 사용자 id** 를 물려받습니다.
+기록이 엉뚱한 회원에게 붙고, 오류는 나지 않습니다. 요청마다 새 가상 스레드를 쓰는 지금은 덜 위험하지만, 넣고 지우는 쌍은 습관으로 지킵니다.
+
+### 스레드를 넘겨야 할 때
+
+| 방법 | 언제 |
+|---|---|
+| **값을 파라미터로 넘긴다** | 기본. 위 ②처럼 필요한 값만 뽑아서 |
+| `TaskDecorator` 로 복사 | 로그 추적값(MDC)·로그인 정보처럼 「모든 비동기 작업에 늘」 필요할 때 |
+| 요청 객체째 넘기지 않는다 | `HttpServletRequest` 는 응답이 끝나면 **재활용**된다 — 비동기 쪽이 늦게 읽으면 다른 요청의 값이 보일 수 있다. 값을 뽑아서 넘긴다 |
+
+가상 스레드에서도 ThreadLocal 은 똑같이 동작합니다. 다만 스레드가 수십만 개가 될 수 있어 **무거운 객체를 ThreadLocal 에 캐시**하는 습관은
+메모리를 그만큼 씁니다. 그 대안으로 나온 것이 `ScopedValue` 입니다(Java 21 에서는 미리보기 기능).
+
+### 함께 볼 것
+
+- **순서** — 호출자가 커밋하기 전에 비동기 쪽이 DB 를 읽으면 호출자가 쓴 것을 못 봅니다. 다른 트랜잭션이기 때문입니다.
+  그래서 「커밋 뒤에 할 일」은 `@Async` 가 아니라 `afterCommit`·AFTER_COMMIT 리스너로 잇습니다(C-3, C-4).
+- **예외** — `void` 를 돌려주는 `@Async` 의 예외는 호출자에게 가지 않고 `AsyncUncaughtExceptionHandler` 가 받습니다.
+  이 프로젝트는 핸들러를 따로 두지 않아 **기본 동작(로그만)** 입니다.
 
 ---
 
