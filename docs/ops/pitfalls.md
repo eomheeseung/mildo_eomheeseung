@@ -262,48 +262,66 @@ Page<ActivityLog> findByUserId(Long userId, Pageable pageable);
 
 # B. 쓰기 시점과 영속성 컨텍스트
 
-## B-1. `save()` 를 try/catch 로 감싸도 못 잡는다 — 「커밋 때 써서」가 아니었다
+## B-1. 트랜잭션 안에서 예외를 잡고 「계속 진행」 — 로그는 계속했다는데 전부 롤백됐다
 
-구글폼 응답 수신 API 를 만들고 **같은 응답 5건을 동시에** 넣어봤습니다.
-데이터는 완벽했는데(1행·원장 1건·잔액 정확) **3건이 500** 을 받았습니다.
+**증상** — 9/19 새벽, 회원 A 의 탈퇴 재시도가 32분을 돈 끝에 500 으로 끝났습니다. 앱 로그 두 줄이 44ms 간격으로 남았습니다.
 
-```java
-@Transactional
-public SurveyResponse receive(SurveyWebhookRequest request) {
-    Optional<SurveyResponse> existing = repository.findByResponseId(id);   // ① 이미 있나
-    if (existing.isPresent()) return existing.get();
-    try {
-        return repository.save(...);                                       // ② 저장
-    } catch (DataIntegrityViolationException e) {                          // ③ 동시 중복이면
-        return repository.findByResponseId(id).orElseThrow(() -> e);       // ④ 먼저 들어간 행을 돌려준다
-    }
-}
+```
+01:24:16.839 WARN  탈퇴 개인정보 파기 실패 (계속 진행): err=Row was updated or deleted by another transaction … UserNotification#6472
+01:24:16.883 ERROR UnexpectedRollbackException: Transaction silently rolled back because it has been marked as rollback-only
 ```
 
-**처음 쓴 설명은 틀렸습니다.** 「`save()` 는 커밋할 때 몰아 써서 유니크 위반이 try/catch 밖에서 난다」고 적었는데,
-**INSERT 시점은 키 전략에 달렸습니다.**
+「계속 진행」이라고 적고 0.04초 뒤에 **탈퇴 전체가 롤백**됐습니다.
 
-| 키 전략 | `save()`(persist) 때 | 유니크 위반이 나는 곳 |
+**코드**
+
+```java
+@Transactional                                              // 탈퇴 트랜잭션 T
+public void withdraw(...) {
+    ...
+    try {
+        withdrawalPurgeService.purgeOnWithdrawal(userId);   // @Transactional(REQUIRED) → T 에 참여
+    } catch (Exception e) {
+        log.warn("탈퇴 개인정보 파기 실패 (계속 진행) …");     // 잡고 계속 간다
+    }
+    ... // 베리 소멸, 익명화, 저장
+}                                                           // ← 커밋하려는 순간 UnexpectedRollbackException
+```
+
+**왜 잡았는데 롤백되나** — `purgeOnWithdrawal` 은 프록시를 거쳐 불립니다. 예외(런타임)가 그 프록시의 트랜잭션 처리를 **지나가는 순간**, 프록시는 「이 트랜잭션은 롤백해야 한다」고 표시합니다. REQUIRED 라 새 트랜잭션이 아니라 **바깥 T 를 같이 쓰고 있으므로, 표시는 T 에 붙습니다.** 바깥에서 catch 로 예외를 삼켜도 표시는 지워지지 않고, 커밋 때 스프링이 표시를 보고 롤백한 뒤 「조용히 롤백됐다」고 알립니다.
+
+```
+withdraw (T 시작)
+  └─ purgeOnWithdrawal 프록시 ── T 에 참여
+        └─ 예외 ── 프록시: T.setRollbackOnly()   ← 여기서 이미 결정됨
+  catch → 로그 「계속 진행」
+  ... 나머지 단계 실행 (전부 헛일)
+commit → rollback-only 확인 → 롤백 → UnexpectedRollbackException → 500
+```
+
+repository 메서드도 같습니다. `save`·`saveAndFlush`·`delete` 에도 `@Transactional` 이 붙어 있어, 그 안에서 난 예외를 바깥에서 잡아도 똑같이 표시가 남습니다.
+
+**이 파기는 왜 실패했나** — 첫 요청이 20분째 같은 회원을 파기하는 중에 앱이 재시도했고, 파기는 알림을 **엔티티로 읽어 하나씩 지웁니다.** 재시도가 읽은 알림을 첫 요청이 먼저 지워, 재시도의 삭제는 「없는 행」을 지우게 됐고(`Row was updated or deleted by another transaction`) 그게 예외가 됐습니다. 실패 자체보다, **실패를 격리했다고 믿은 코드가 아무것도 격리하지 못한 것**이 문제입니다.
+
+**같은 모양이 더 있었다** — 운영 코드에서 「`@Transactional` 안에서 잡고 계속 가기」를 찾으니 세 곳이 더 나왔습니다.
+
+| 곳 | 잡는 것 | 실제 |
 |---|---|---|
-| `IDENTITY`(자동 증가) | id 를 DB 에서 받아야 하므로 **그 자리에서 INSERT** | `save()` 안 — try 가 잡는다 |
-| `SEQUENCE`·직접 지정 | 쓰기 지연 — 모았다가 flush·커밋 때 INSERT | 커밋 때 — try 밖 |
+| 탈퇴의 거래기록 보존 이관 | `save` 실패 → 「탈퇴는 계속」 | 0건(잠재) — 위와 같은 결과가 된다 |
+| 상대 분석 행 만들기 | 동시 생성의 유니크 위반 → 같은 트랜잭션에서 재조회 | catch 까지 가기 전에 갭 락 데드락 4건(함정 D-4) |
+| 피드 댓글 좋아요 | 동시 두 번의 유니크 위반 → 「결과는 같다」며 무시 | 0건(잠재) — 두 번째 요청이 500 |
 
-이 표는 `IDENTITY` 라 ② 에서 바로 터지고 ③ 이 **잡았습니다.** 그런데도 500 이 난 이유는 잡은 **뒤**에 있습니다.
+**고치는 방향 — 「잡아서 계속」이 진짜 되게 하는 법은 셋뿐**
 
-1. **같은 트랜잭션은 이미 rollback-only.** 리포지토리 `save` 에도 `@Transactional` 이 붙어 있어 바깥 트랜잭션에 참여합니다. 예외가 그 프록시를 지나가며 **공유 트랜잭션에 「롤백만 가능」 표시**를 남기므로, 잡아서 정상 반환해도 커밋할 때 `UnexpectedRollbackException` 입니다(장애 §7 과 같은 뿌리).
-2. **④ 가 먼저 들어간 행을 못 봅니다.** RR 에서 일반 SELECT 는 ① 의 시점 판을 계속 읽습니다. 경쟁 상대는 ① 뒤에 커밋했으니 ④ 에서도 안 보이고, `orElseThrow` 가 원래 예외를 다시 던집니다.
-3. **예외 뒤의 세션은 믿을 수 없습니다.** 하이버네이트는 쓰기 예외가 난 영속성 컨텍스트를 계속 쓰지 말라고 합니다 — 실패한 엔티티가 남아 다음 flush 에서 엉뚱하게 터질 수 있습니다.
+| 방법 | 언제 |
+|---|---|
+| 실패할 수 있는 일을 **별도 트랜잭션**으로(`REQUIRES_NEW`, 또는 바깥 트랜잭션 제거) | 정말 실패해도 되는 부가 작업. 단 바깥이 쥔 락을 기다리면 교착(함정 C-6) |
+| 예외가 **안 나는 쓰기**로(`INSERT IGNORE`, `ON DUPLICATE KEY UPDATE`, 조건부 UPDATE) | 「이미 있으면 그대로」 같은 동시 중복 |
+| 잡지 말고 **전체 실패**로 둔 뒤 재시도 | 핵심 단계. 탈퇴의 개인정보 파기가 여기에 해당 — 파기가 안 됐는데 탈퇴만 끝나면 안 된다 |
 
-셋 다 원인이 「**실패를 잡고 같은 트랜잭션 안에서 계속 가려 한 것**」이라, 셋 중 무엇이 그 3건을 냈는지와 상관없이 처리는 같습니다.
+탈퇴 파기는 세 번째가 맞습니다. 지금 catch 는 아무 효과 없이 「계속 진행」이라는 틀린 로그만 남기므로, 걷어내고 「파기 실패 = 탈퇴 실패, 다시 시도」로 정직하게 두는 것이 다음 할 일입니다. 같은 회원의 탈퇴가 겹치는 것은 진행 중 재요청을 즉시 409 로 돌려보내게 바꿔 막았습니다([장애 §35](./troubleshooting.md)).
 
-**처리** — `receive` 의 `@Transactional` 을 걷어냈습니다. 리포지토리 호출 하나하나가 각자 트랜잭션이 되어,
-저장 실패는 **저장 트랜잭션만** 롤백되고, ④ 의 조회는 **새 트랜잭션**이라 방금 커밋된 행을 봅니다.
-저장은 `saveAndFlush` — `IDENTITY` 에선 어차피 즉시지만, 키 전략이 바뀌어도 예외가 그 자리에서 나도록 못 박은 것입니다. 수정 후 동시 10건이 전부 200.
-
-**왜 그냥 두면 안 되는가** — 이 API 를 부르는 것은 Google Apps Script 이고, 200 이 아니면 **다시 쏩니다.**
-500 을 주면 영원히 재시도합니다. 데이터가 멀쩡해도 고쳐야 하는 이유가 그것입니다.
-
-**교훈** — 「중복이면 잡아서 기존 것을 돌려준다」는 **트랜잭션 밖에서** 해야 합니다. 같은 트랜잭션 안에서 하려면 예외를 내지 않는 쓰기(`INSERT IGNORE`·`ON DUPLICATE KEY`)로 바꿉니다. 그리고 설명을 쓰기 전에 키 전략부터 확인합니다 — 이 절의 첫 설명은 결과(500)와 처리(트랜잭션 제거)는 맞았지만 원인이 틀렸습니다.
+**교훈** — `try/catch` 는 **예외**를 잡을 뿐 **트랜잭션의 운명**은 잡지 못합니다. 같은 트랜잭션에 참여한 프록시 안에서 예외가 났다면 그 트랜잭션은 이미 끝났습니다. 로그 문구가 「계속 진행」이어도 믿지 말고, 바로 다음 줄에 `UnexpectedRollbackException` 이 없는지 봐야 합니다. → 같은 뿌리: [장애 §7](./troubleshooting.md) 탈퇴 12회 연속 실패
 
 ---
 
@@ -1454,7 +1472,7 @@ gpt-5 계열은 `max_tokens` 를 받지 않고 `max_completion_tokens` 만 받�
 | A-1 | N+1 | 지연 로딩이 한 건씩 나간다 |
 | A-2 | 불필요한 조회 | 프록시로 충분한 자리였다 |
 | A-3 | 양방향 매핑 | 상한 없는 컬렉션이 딸려온다 |
-| B-1 | `save()` 를 잡아도 500 | 잡은 뒤 같은 트랜잭션에서 계속 가면 안 된다 |
+| B-1 | 잡고 「계속 진행」했는데 전부 롤백 | try/catch 는 트랜잭션의 운명을 못 잡는다 |
 | B-2 | `clearAutomatically` | 남의 엔티티까지 떨어뜨린다 |
 | B-3 | 1차 캐시 오해 | `findById`만 막는다 |
 | C-1 | `@Async` 자기호출 | 프록시를 안 탄다 |
@@ -1476,5 +1494,5 @@ gpt-5 계열은 `max_tokens` 를 받지 않고 `max_completion_tokens` 만 받�
 | G-2 | 부분 증거 | 그럴듯한 가설이 먼저 왔다 |
 | G-3 | 설정 한 줄 | 그 값을 읽는 경로를 다 세지 않았다 |
 
-**B-1 · B-2 · C-3 · A-2 는 같은 날 실제로 코드를 고친 것들입니다.**
+**B-2 · C-3 · A-2 는 같은 날 실제로 코드를 고친 것들입니다.**
 단건 테스트로는 전부 정상이었고, 동시 요청을 쳐 보고서야 드러났습니다.
