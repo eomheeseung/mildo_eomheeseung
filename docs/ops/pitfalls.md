@@ -1464,6 +1464,25 @@ tx B:  token_account → users 순으로 잠금
 
 세 번째 겹이 특히 중요합니다 — 나중에 백오피스에서 수동 지급을 눌러도 원장이 막습니다.
 
+**원장의 제약 — 코드로는 이렇게 생겼다**
+
+```java
+@Table(name = "token_transaction", uniqueConstraints = {
+    @UniqueConstraint(name = "uk_token_tx_idempotency", columnNames = "idempotency_key"),          // 결제 영수증 등 외부 키
+    @UniqueConstraint(name = "uk_token_tx_ref", columnNames = {"type", "ref_type", "ref_id"})    // 「무엇 때문에 준 돈인가」
+})
+
+// TokenLedgerService — 미리 조회로 흔한 재요청을 거르고, 동시에 온 것은 제약이 막는다
+try {
+    return tokenTransactionRepository.saveAndFlush(tx);
+} catch (DataIntegrityViolationException e) {
+    throw new CustomException(ErrorCode.PAYMENT_ALREADY_PROCESSED);   // 삼키지 않고 다시 던진다
+}
+```
+
+`saveAndFlush` 는 리포지토리 프록시 안에서 터지므로 같은 트랜잭션이 rollback-only 가 됩니다(B-1). 여기서는 **다시 던지는 게 맞습니다** —
+잔액 증가도 같이 롤백돼야 하기 때문입니다. 「중복이면 조용히 성공으로 돌려주기」를 원한다면 catch 가 아니라 **미리 조회** 쪽에서 해야 합니다.
+
 **멱등 경로의 로그는 판단 뒤에 찍습니다.** 결과가 멱등이어도 "처리했다" 로그를 멱등 판단보다 앞에 두면,
 이미 처리된 재요청마다 새로 처리한 것처럼 기록됩니다. 환불 폴링이 같은 환불을 72시간 동안 매시간
 "회수"로 찍은 게 이 경우입니다 — 돈은 한 번 빠졌지만 로그는 17번 빠졌다고 말했습니다.
