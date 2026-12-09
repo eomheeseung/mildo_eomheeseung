@@ -262,7 +262,7 @@ Page<ActivityLog> findByUserId(Long userId, Pageable pageable);
 
 # B. 쓰기 시점과 영속성 컨텍스트
 
-## B-1. `save()`는 커밋할 때 쓴다 — try/catch가 못 잡는 자리가 있다
+## B-1. `save()` 를 try/catch 로 감싸도 못 잡는다 — 「커밋 때 써서」가 아니었다
 
 구글폼 응답 수신 API 를 만들고 **같은 응답 5건을 동시에** 넣어봤습니다.
 데이터는 완벽했는데(1행·원장 1건·잔액 정확) **3건이 500** 을 받았습니다.
@@ -270,24 +270,40 @@ Page<ActivityLog> findByUserId(Long userId, Pageable pageable);
 ```java
 @Transactional
 public SurveyResponse receive(SurveyWebhookRequest request) {
+    Optional<SurveyResponse> existing = repository.findByResponseId(id);   // ① 이미 있나
+    if (existing.isPresent()) return existing.get();
     try {
-        return repository.save(...);              // 여기서 안 터짐
-    } catch (DataIntegrityViolationException e) {  // 그래서 여기 안 걸림
-        return repository.findByResponseId(...).orElseThrow();
+        return repository.save(...);                                       // ② 저장
+    } catch (DataIntegrityViolationException e) {                          // ③ 동시 중복이면
+        return repository.findByResponseId(id).orElseThrow(() -> e);       // ④ 먼저 들어간 행을 돌려준다
     }
-}                                                  // ← 커밋 시점에 터짐
+}
 ```
 
-`save()`는 곧바로 DB 에 쓰지 않고 **커밋할 때 몰아 씁니다.** 유니크 제약 위반은 그 시점에 나는데,
-이미 try/catch 를 빠져나온 뒤라 잡을 자리가 없습니다.
+**처음 쓴 설명은 틀렸습니다.** 「`save()` 는 커밋할 때 몰아 써서 유니크 위반이 try/catch 밖에서 난다」고 적었는데,
+**INSERT 시점은 키 전략에 달렸습니다.**
+
+| 키 전략 | `save()`(persist) 때 | 유니크 위반이 나는 곳 |
+|---|---|---|
+| `IDENTITY`(자동 증가) | id 를 DB 에서 받아야 하므로 **그 자리에서 INSERT** | `save()` 안 — try 가 잡는다 |
+| `SEQUENCE`·직접 지정 | 쓰기 지연 — 모았다가 flush·커밋 때 INSERT | 커밋 때 — try 밖 |
+
+이 표는 `IDENTITY` 라 ② 에서 바로 터지고 ③ 이 **잡았습니다.** 그런데도 500 이 난 이유는 잡은 **뒤**에 있습니다.
+
+1. **같은 트랜잭션은 이미 rollback-only.** 리포지토리 `save` 에도 `@Transactional` 이 붙어 있어 바깥 트랜잭션에 참여합니다. 예외가 그 프록시를 지나가며 **공유 트랜잭션에 「롤백만 가능」 표시**를 남기므로, 잡아서 정상 반환해도 커밋할 때 `UnexpectedRollbackException` 입니다(장애 §7 과 같은 뿌리).
+2. **④ 가 먼저 들어간 행을 못 봅니다.** RR 에서 일반 SELECT 는 ① 의 시점 판을 계속 읽습니다. 경쟁 상대는 ① 뒤에 커밋했으니 ④ 에서도 안 보이고, `orElseThrow` 가 원래 예외를 다시 던집니다.
+3. **예외 뒤의 세션은 믿을 수 없습니다.** 하이버네이트는 쓰기 예외가 난 영속성 컨텍스트를 계속 쓰지 말라고 합니다 — 실패한 엔티티가 남아 다음 flush 에서 엉뚱하게 터질 수 있습니다.
+
+셋 다 원인이 「**실패를 잡고 같은 트랜잭션 안에서 계속 가려 한 것**」이라, 셋 중 무엇이 그 3건을 냈는지와 상관없이 처리는 같습니다.
+
+**처리** — `receive` 의 `@Transactional` 을 걷어냈습니다. 리포지토리 호출 하나하나가 각자 트랜잭션이 되어,
+저장 실패는 **저장 트랜잭션만** 롤백되고, ④ 의 조회는 **새 트랜잭션**이라 방금 커밋된 행을 봅니다.
+저장은 `saveAndFlush` — `IDENTITY` 에선 어차피 즉시지만, 키 전략이 바뀌어도 예외가 그 자리에서 나도록 못 박은 것입니다. 수정 후 동시 10건이 전부 200.
 
 **왜 그냥 두면 안 되는가** — 이 API 를 부르는 것은 Google Apps Script 이고, 200 이 아니면 **다시 쏩니다.**
 500 을 주면 영원히 재시도합니다. 데이터가 멀쩡해도 고쳐야 하는 이유가 그것입니다.
 
-**해결** — 트랜잭션을 걷어내고 `saveAndFlush`로 바꿔 예외가 그 자리에서 나게 했습니다.
-그러면 catch 가 잡아 기존 행을 그대로 돌려줍니다. 수정 후 동시 10건이 전부 200.
-
-> 같은 뿌리: `troubleshooting.md` §7 — try/catch 로는 트랜잭션 격리가 안 된다
+**교훈** — 「중복이면 잡아서 기존 것을 돌려준다」는 **트랜잭션 밖에서** 해야 합니다. 같은 트랜잭션 안에서 하려면 예외를 내지 않는 쓰기(`INSERT IGNORE`·`ON DUPLICATE KEY`)로 바꿉니다. 그리고 설명을 쓰기 전에 키 전략부터 확인합니다 — 이 절의 첫 설명은 결과(500)와 처리(트랜잭션 제거)는 맞았지만 원인이 틀렸습니다.
 
 ---
 
