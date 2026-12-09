@@ -1152,6 +1152,47 @@ public ThreadPoolTaskScheduler taskScheduler() {
 - 하트비트 스케줄러는 그대로 둡니다. 이름이 달라 겹치지 않습니다.
 - 확인: 로컬 기동 뒤 후보 묶음 교체가 `[sched-4]` 에 찍힘.
 
+### 설정 파일로 하는 것과 빈을 직접 등록하는 것의 차이
+
+```yaml
+spring:
+  task:
+    scheduling:
+      pool.size: 8
+      thread-name-prefix: sched-
+```
+
+이 값은 **Boot 가 기본 스케줄러를 만들 때 쓰는 재료**입니다. Boot 3.5.9 자동 설정을 `javap` 로 열어 보면 두 단계로 나뉘어 있습니다.
+
+```
+ThreadPoolTaskSchedulerBuilder 빈   ← yaml 값을 읽어 담아 둔 "만드는 틀"
+   조건: @ConditionalOnMissingBean(빌더)          → 우리가 스케줄러를 만들어도 남는다
+        ↓ build()
+taskScheduler 빈                     ← 실제 스케줄러
+   조건: @ConditionalOnMissingBean(TaskScheduler, ScheduledExecutorService) → 하나라도 있으면 안 만든다
+```
+
+| | 설정 파일만 | 빈 직접 등록 (`new`) | 빈 등록 + Boot 빌더 주입 |
+|---|---|---|---|
+| 누가 만드나 | Boot | 나 | 나 (재료는 Boot) |
+| yaml 값이 먹나 | 먹는다 — **다른 `TaskScheduler` 빈이 하나도 없을 때만** | **안 먹는다** — 코드의 `setPoolSize(8)` 이 전부 | 먹는다 |
+| 우리 앱(하트비트 빈 있음) | ❌ Boot 가 물러나 yaml 이 무시됨 | ✅ 지금 방식 | ✅ |
+| 가상 스레드 켬 | Boot 가 `SimpleAsyncTaskScheduler` 를 만들어 `pool.size` 를 안 씀 → 여전히 한 줄 | 내가 고른 타입 그대로 | 내가 고른 타입 그대로 |
+| 값 바꾸려면 | yaml 만 고치고 재기동 | 코드 수정·빌드 | yaml 만 고치고 재기동 |
+| 위험 | **조용히 무시될 수 있다**(빈 하나 추가로 전체가 물러남) | yaml 에 값을 적어도 안 먹어 헷갈릴 수 있다 | — |
+
+세 번째 방식은 이렇게 씁니다.
+
+```java
+@Bean(name = "taskScheduler")
+public ThreadPoolTaskScheduler taskScheduler(ThreadPoolTaskSchedulerBuilder builder) {
+    return builder.build();       // pool.size·thread-name-prefix 를 yaml 에서 가져옴
+}
+```
+
+**설정 파일은 「Boot 가 만들어 줄 때」에만 의미가 있습니다.** 빈을 직접 만들면 Boot 는 손을 떼므로, 값도 코드가 정하거나 Boot 의 빌더를 받아 써야 합니다.
+우리는 크기를 바꿀 일이 드물어 코드에 고정했습니다(`SchedulingConfig`).
+
 ### 왜 가상 스레드가 아니라 플랫폼 스레드인가
 
 **가상 스레드와 플랫폼 스레드의 차이**
