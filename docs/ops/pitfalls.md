@@ -381,6 +381,82 @@ repository 메서드도 같습니다. `save`·`saveAndFlush`·`delete` 에도 `@
 
 **교훈** — `try/catch` 는 **예외**를 잡을 뿐 **트랜잭션의 운명**은 잡지 못합니다. 같은 트랜잭션에 참여한 프록시 안에서 예외가 났다면 그 트랜잭션은 이미 끝났습니다. 로그 문구가 「계속 진행」이어도 믿지 말고, 바로 다음 줄에 `UnexpectedRollbackException` 이 없는지 봐야 합니다. → 같은 뿌리: [장애 §7](./troubleshooting.md) 탈퇴 12회 연속 실패
 
+### 정리 — 예외가 커밋·롤백을 정하는 규칙
+
+**① 예외가 프록시를 지나가는 순간 결과가 정해진다.** 리포지토리(`saveAndFlush` 등)도 `@Transactional` 프록시라, 그 안에서 터진 예외는
+지나가며 공유 트랜잭션에 「rollback-only」 도장을 찍습니다. catch 는 그 **뒤에** 실행됩니다.
+
+| 숨기면 (`catch` 후 정상 반환) | 다시 던지면 (`throw new CustomException(...)`) |
+|---|---|
+| 바깥 프록시가 커밋하려다 도장을 보고 롤백 → **`UnexpectedRollbackException` → 500** | 바깥 프록시가 예외를 보고 롤백 → **의도한 에러 코드(예: 409)** |
+| DB 는 롤백, 호출자는 엉뚱한 예외, 원인 찾기 어려움 | DB 는 똑같이 롤백, 호출자는 정확한 사유 |
+
+DB 결과는 같습니다. 숨겨 봐야 **조용하지 않습니다.** 「중복이면 조용히 성공」을 원하면 예외가 나기 **전에** 처리합니다 — 미리 조회,
+`INSERT IGNORE`(0행 반환), 또는 그 저장만 `REQUIRES_NEW` 로 분리.
+
+**② 바깥(tx1)이 살아남는 건 한 경우뿐이다.**
+
+| 안쪽(tx2) 전파 | 바깥에서 catch | tx2 | tx1 |
+|---|---|---|---|
+| REQUIRED | 안 함 | 롤백 | 롤백 |
+| REQUIRED | 함 | 롤백 | **롤백** + `UnexpectedRollbackException` (이 항목의 사고) |
+| REQUIRES_NEW | 안 함 | 롤백 | 예외가 올라와 롤백 |
+| REQUIRES_NEW | **함** | 롤백 | ✅ **커밋** — 도장은 tx2 에만 찍히고 tx2 와 함께 사라진다 |
+
+반대로 tx2 가 커밋된 뒤 tx1 이 실패해도 tx2 는 남습니다 — 실패도 따로, 성공도 따로(C-3 「되돌릴 수 없는 것」). 그래서 기준은 **묶음**입니다.
+
+| 관계 | 쓰는 것 | 밀도 예 |
+|---|---|---|
+| 같이 성공·같이 실패해야 함 | REQUIRED, 예외는 **던짐** | 잔액 증가 + 원장 기록(D-2) — 기록만 실패하고 잔액이 커밋되면 안 된다 |
+| 한쪽이 실패해도 다른 쪽은 남아야 함 | REQUIRES_NEW(**다른 빈**, C-1) + catch | 공지 읽음 + 조회수(C-6), 본 작업 + 활동 로그(C-1) |
+
+**③ 롤백은 기본적으로 unchecked 예외만이다.** `@Transactional` 은 `RuntimeException`·`Error` 일 때만 롤백하고, **checked 예외는 던져도 커밋**합니다.
+
+| | checked | unchecked |
+|---|---|---|
+| 상속 | `Exception` (RuntimeException 제외) | `RuntimeException` |
+| 컴파일러 | `throws` 선언·catch 강제 | 강제 안 함 |
+| `@Transactional` 기본 | **커밋** ⚠️ | 롤백 |
+| 쓰는 자리 | 호출자가 **반드시 대응할 수 있는** 실패(파일 없음 등, 주로 라이브러리 경계) | 업무 실패·프로그래머 실수 — 대부분의 애플리케이션 예외 |
+
+```java
+public class MyException extends Exception { }      // checked
+@Transactional
+public void pay() throws MyException {
+    account.minus(100);
+    throw new MyException();      // 예외로 끝났는데 커밋된다 — rollbackFor = MyException.class 가 필요
+}
+```
+
+밀도는 `CustomException extends RuntimeException` 하나로 업무 예외를 통일해 `rollbackFor` 가 0곳입니다 — 이 함정이 생길 자리가 없습니다.
+
+**④ 예외는 셋으로 나눠 쓴다.**
+
+| 종류 | 언제 | 밀도 |
+|---|---|---|
+| 커스텀 예외 + 에러 코드 | **사용자에게 알릴 업무 실패** — HTTP 상태·코드로 바뀌어 앱에 간다 | `CustomException(ErrorCode.X)` → `GlobalExceptionHandler`(`@RestControllerAdvice`)가 응답으로 |
+| 자바 표준 예외 | 있을 수 없는 상태·프로그래머 실수 | `IllegalArgumentException`·`IllegalStateException` → 500 |
+| Spring 예외 | DB·인프라 실패(Spring 이 DB 오류를 감싼 것) | `DataAccessException`·`DataIntegrityViolationException` |
+
+예외 클래스를 종류마다 만들기보다 **클래스 하나 + `ErrorCode` enum** 으로 둡니다 — 클래스가 늘지 않고, 앱에 내려가는 코드 목록이 한 곳에 모입니다.
+
+**⑤ catch 는 버틸 실패만 정확히 골라 잡는다.**
+
+| catch 범위 | 결과 |
+|---|---|
+| 그 예외를 정확히 | 의도대로 |
+| 다른 타입(좁게 빗나감) | 예외가 빠져나가 롤백 |
+| `catch (Exception e)`(너무 넓게) | 진짜 버그(NPE 등)까지 삼키고 **커밋** — 반쯤 된 데이터 |
+
+- `Exception` 을 잡는 건 「무엇이 터져도 계속 가야 하는 곳」뿐 — 커밋 뒤 푸시·소켓 전송(C-3).
+- 넓은 타입을 잡았으면 코드로 다시 거른다.
+  ```java
+  } catch (CustomException e) {
+      if (e.getErrorCode() != ErrorCode.PERSONA_ALREADY_EXISTS) throw e;   // 이것만 버틴다 (AuthService)
+  }
+  ```
+- 밀도 TALK 입장은 `Exception` 이 아니라 `DataAccessException` 만 잡습니다 — 교착은 버티고, 버그는 드러냅니다.
+
 ---
 
 ## B-2. 벌크 연산은 영속성 컨텍스트를 우회한다 — 그런데 `clearAutomatically`도 위험하다
