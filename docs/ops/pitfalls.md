@@ -655,6 +655,28 @@ public void log(...) {
 로그 실패가 호출자를 롤백시키지도 않습니다. 오늘 베리 소멸을 옮긴 것과 같은 모양입니다(B-1).
 「시도」 자체를 남겨야 하는 로그(로그인 실패, 결제 시도)만 별도 트랜잭션이 맞습니다.
 
+### 고친 것(2026-12-09) — 이벤트 + AFTER_COMMIT 리스너 + 다른 빈의 REQUIRES_NEW
+
+```
+logWithdrawal() → log() → ActivityLogEvent 발행 (저장 안 함)
+                      ⋮ 호출자 커밋
+                  ActivityLogListener.on()      @TransactionalEventListener(AFTER_COMMIT, fallbackExecution = true)
+                    try { ActivityLogWriter.save() }   @Transactional(REQUIRES_NEW) — 다른 빈
+                    catch → error 로그만
+```
+
+| 막는 것 | 어떻게 |
+|---|---|
+| 자기호출(C-1) | 저장을 **다른 빈**이 한다 |
+| 로그 실패가 호출자를 롤백(B-1) | 저장이 호출자 커밋 **뒤**, 별도 트랜잭션 |
+| 롤백된 일의 로그 | AFTER_COMMIT — 커밋된 일만 남는다(우연히 맞던 동작을 의도로) |
+| 끝난 트랜잭션에 쓰기(C-5) | REQUIRES_NEW. 베리 쪽의 `afterCommit` 감싸기는 **걷어냈다** — 두면 커밋 후처리 단계에서 발행해 리스너가 영영 안 돈다 |
+| 트랜잭션 없는 경로의 로그 | `fallbackExecution = true` — 없으면 조용히 무시된다(결정 §16 ⑤) |
+
+**리스너와 저장을 두 빈으로 나눈 이유** — 리스너에 `@Transactional(REQUIRES_NEW)` 를 바로 붙이면, 저장이 실패한 순간 그 트랜잭션이
+rollback-only 가 되고 catch 에 닿기 전에 **프록시가 커밋하며 예외를 던집니다.** B-1 과 같은 구조라, 예외는 트랜잭션 프록시 **밖**에서 잡게 했습니다.
+`@Async` 는 뺐습니다 — INSERT 한 줄이라 커밋 뒤 같은 스레드로 충분하고, 비동기로 가면 C-2(요청 정보가 안 넘어감)를 새로 떠안습니다.
+
 **같은 함정을 피한 사례** — `AuthService`는 경계가 필요한데 자기호출이라 `@Transactional`을
 못 쓰는 상황이라, `TransactionTemplate`으로 경계를 프로그래밍 방식으로 잡습니다.
 프록시를 거치지 않으므로 자기호출 함정이 없습니다. 설문 보상 지급도 같은 방식입니다.
