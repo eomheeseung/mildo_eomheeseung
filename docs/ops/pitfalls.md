@@ -815,6 +815,53 @@ TransactionSynchronizationManager.registerSynchronization(new TransactionSynchro
 
 **되돌릴 수 없는 것은, 되돌릴 수 있는 것이 확정된 뒤에 보냅니다.**
 
+### 이 코드가 하는 일 — 「커밋되면 해 줘」 예약
+
+`registerSynchronization` 은 지금 실행하지 않고 **예약만** 합니다. `TransactionSynchronizationManager` 는 지금 스레드의 트랜잭션 정보를 들고 있는
+보관함(ThreadLocal, C-2)이고, 거기 있는 「커밋 전후에 할 일 목록」에 객체를 넣는 것입니다.
+
+```
+getRoom 시작 (@Transactional → T1)
+  ① INSERT 방문 기록
+  ② announceEnter → afterCommit 등록      ← 예약만
+  ③ SELECT 방문자 수
+getRoom 끝 → T1 커밋 (①까지 확정) → afterCommit 실행 → 알림 전송
+                    롤백이면       → afterCommit 안 불림 → 알림 안 나감
+```
+
+- **어느 커밋인가:** 등록하는 순간 진행 중인 트랜잭션이 **실제로 DB 에 커밋하는 순간**입니다. 메서드가 끝나는 순간이 아닙니다.
+  `getRoom` 을 더 바깥의 `@Transactional` 이 불렀다면(REQUIRED) 그 바깥이 커밋할 때 실행되고, REQUIRES_NEW 안에서 등록했다면 그 안쪽이 커밋할 때 실행됩니다.
+- **등록 위치는 실행 시점과 무관합니다.** 맨 앞에 등록해도 뒤의 CRUD 까지 다 커밋된 다음 실행됩니다. 뒤에서 실패해 롤백되면 실행되지 않습니다.
+  다만 ⓐ 등록 줄까지 도달해야 등록되고, ⓑ 트랜잭션 밖에서 등록하면 예외가 나고, ⓒ 넘기는 값은 등록할 때 만든 것이라 보낼 값은 미리 만들어 둡니다.
+- **람다가 아니라 익명 클래스인 이유:** `TransactionSynchronization` 은 `beforeCommit`·`afterCommit`·`afterCompletion` 등 default 메서드가 여러 개라
+  함수형 인터페이스가 아닙니다. 람다로는 어느 메서드인지 정할 수 없어서, `new 인터페이스() { ... }` 로 `afterCommit` 하나만 재정의합니다.
+- **커밋 뒤라 이 안의 DB 쓰기는 버려집니다** — 써야 하면 새 트랜잭션(REQUIRES_NEW)을 엽니다(C-5).
+
+### 같은 일을 이벤트 리스너로 — `@EventListener` 와는 다르다
+
+```java
+// 보내는 쪽
+eventPublisher.publishEvent(new TalkEnterNotice(roomId, me.getId(), event));   // 엔티티 대신 값만 담은 record
+
+// 받는 쪽 (별도 빈)
+@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+public void on(TalkEnterNotice e) {          // 메서드 이름은 아무거나 — 어노테이션(언제)과 파라미터 타입(어떤 이벤트)으로 찾는다
+    try { messagingTemplate.convertAndSend(String.format(EVENT_TOPIC_FORMAT, e.roomId()), e.event()); }
+    catch (Exception ex) { log.warn(...); }  // 커밋 뒤라도 예외가 호출자 응답까지 올라가지 않게
+}
+```
+
+`afterCommit()` 오버라이드를 내가 하느냐, Spring 이 대신 하느냐의 차이입니다. Spring 이 `publishEvent` 를 받으면 안에서 `registerSynchronization` 을 불러 줍니다.
+**그냥 `@EventListener` 는 발행한 그 자리에서 즉시 실행**되므로 트랜잭션 안에서 보내는 것과 같아 이 문제를 막지 못합니다.
+
+| | 실행 시점 | 롤백되면 | 트랜잭션 없이 불리면 | 어울리는 곳 |
+|---|---|---|---|---|
+| `@EventListener` | 발행 즉시, 트랜잭션 안 | 이미 실행됨 | 그냥 실행 | 같이 롤백돼도 되는 일 |
+| `@TransactionalEventListener(AFTER_COMMIT)` | 커밋 뒤 | 실행 안 됨 | **조용히 무시**(`fallbackExecution=true` 면 실행) | 여러 곳이 같은 후처리를 쓸 때 — 활동 로그(C-1) |
+| `registerSynchronization` 직접 | 커밋 뒤 | 실행 안 됨 | **예외** | 한 곳에서만 쓰는 짧은 후처리 — 입장 알림 |
+
+입장 알림은 `announceEnter` 한 곳에서만 쓰여 직접 등록을 남겨 두었습니다. 리스너로 바꿔도 동작 차이는 「트랜잭션 없이 불렸을 때 예외냐 무시냐」 하나입니다.
+
 「되돌릴 수 없는 것」은 소켓·푸시·메일 같은 **바깥으로 나간 신호**만이 아닙니다. **따로 커밋되는 DB 쓰기**(REQUIRES_NEW)도 바깥 트랜잭션 입장에서는
 되돌릴 수 없습니다. 같은 원리로 2026-12-09 두 곳을 커밋 뒤로 옮겼습니다.
 
