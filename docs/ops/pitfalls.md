@@ -978,6 +978,18 @@ T1 커밋
 지금 알림 저장으로 들어오는 리스너는 전부 `REQUIRES_NEW` 라 문제가 없지만,
 **새 리스너를 붙이는 사람이 모르면 그대로 밟는 자리**라 주석을 남겼습니다.
 
+**전수 점검 (2026-12-09)** — `AFTER_COMMIT` 리스너 7곳이 쓰기를 어떻게 하는지:
+
+| 리스너 | 안에서 하는 쓰기 | 안전한 이유 |
+|---|---|---|
+| 베리 보상 (`TokenRewardEventListener` 3개) | 베리 적립 | 리스너 자체가 `REQUIRES_NEW` |
+| 활동 로그 (`ActivityLogListener`, C-1) | 로그 INSERT | 리스너엔 트랜잭션 없음 → `ActivityLogWriter.save` 가 `REQUIRES_NEW` |
+| 초대 (`ReferralEventListener`) | 초대 기록 | 부르는 `ReferralService.register` 가 `REQUIRES_NEW` |
+| 광고 전환·공지 푸시 (`@Async` 리스너) | 전환 표시 UPDATE, 알림 저장 | **다른 스레드** — T1 자원이 묶여 있지 않아 새 트랜잭션으로 시작 |
+| 소개 장면·사진 채점 | 없음 | 비동기 작업을 던지고 바로 돌아옴 |
+
+탈퇴 베리 소멸(B-1)도 같은 자리입니다 — `afterCommit` 안에서 부르는 `forfeitOnWithdrawal` 이 `REQUIRES_NEW` 라서 실제로 커밋됩니다.
+
 `engineering-decisions.md` §16 ⑤ 의 거울상입니다. 거기서는 **트랜잭션이 없어서** 커밋 후 이벤트가 안 불렸고,
 여기서는 **트랜잭션이 끝나가는 중이라** 커밋 후 콜백이 안 불립니다.
 
