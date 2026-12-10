@@ -71,6 +71,41 @@ SERIALIZABLE 은 InnoDB 에서 일반 SELECT 까지 공유 락 읽기로 바꿉�
 그래서 「스냅샷으로 읽고 → 그 값으로 계산해 → UPDATE」 하면 남의 커밋을 덮어씁니다. 오류도 없습니다(같은 수준에서 PostgreSQL 은 이때 직렬화 오류를 냅니다).
 **갱신 분실은 격리 수준이 아니라 코드가 막아야 합니다** — 잠금 읽기, 조건부 UPDATE, 버전 검사 중 하나로.
 
+### 코드로 지정하는 법 — `@Transactional` 의 `isolation` 속성
+
+```java
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
+@Transactional(isolation = Isolation.READ_COMMITTED)
+public UserAnalysis getOrCreateAnalysis(Long fromUserId, Long toUserId) { ... }
+```
+
+| 항목 | 값 |
+|---|---|
+| 어노테이션 | `org.springframework.transaction.annotation.Transactional` (Spring 것. `jakarta.transaction.Transactional` 에는 이 속성이 없음) |
+| 속성 | `isolation` |
+| 값의 타입 | enum `org.springframework.transaction.annotation.Isolation` |
+
+| `Isolation` 값 | 뜻 |
+|---|---|
+| `DEFAULT` (속성 생략 시) | DB 기본값을 따름 — MySQL·MariaDB 는 REPEATABLE READ |
+| `READ_UNCOMMITTED` | 커밋 안 된 값도 읽음 |
+| `READ_COMMITTED` | 문장마다 커밋된 최신값. 갭 락 없음 |
+| `REPEATABLE_READ` | 첫 읽기의 스냅샷을 끝까지. 없는 행을 잠그면 갭 락 |
+| `SERIALIZABLE` | 일반 SELECT 도 공유 락 |
+
+**적용 범위는 「그 메서드가 새로 연 트랜잭션 하나」뿐입니다.** 앱 전체·DB 전체·다른 요청은 그대로 DB 기본값입니다.
+
+- Spring 이 트랜잭션을 시작할 때 **그 커넥션에만** 격리 수준을 걸고, 끝나면 원래 값으로 되돌려 풀에 반납합니다.
+- 바깥 트랜잭션에 **합류(REQUIRED)** 하면 이 속성은 무시되고 바깥 수준을 따릅니다. 새로 여는 경우(바깥 없음, `REQUIRES_NEW`)에만 적용됩니다.
+- 그래서 「이 메서드는 RC 로 돈다」고 믿으려면 **호출부가 트랜잭션 밖인지**까지 확인해야 합니다.
+
+같은 줄에 함께 쓰는 속성: `propagation`(전파, 예 `Propagation.REQUIRES_NEW`), `readOnly`, `rollbackFor`, `timeout`.
+
+**언제 내리나 — 「없으면 만들고 다시 읽기」.** RR 한 트랜잭션 안에서 「조회(없음) → `INSERT IGNORE`(남이 먼저 만들어 0행) → 재조회」를 하면,
+재조회가 첫 조회의 스냅샷을 봐서 **남이 만든 행이 안 보입니다.** RC 는 문장마다 새로 읽어 재조회가 그 행을 보고, 없는 행에 갭 락도 잡지 않습니다.
+
 ### 밀도에서는
 
 - 코드 어디에도 격리 수준을 지정하지 않습니다. 모든 트랜잭션이 **DB 기본값 REPEATABLE READ**(운영 MariaDB, 로컬 MySQL 8)로 돕니다.
