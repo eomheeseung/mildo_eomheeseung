@@ -3,7 +3,7 @@
 예외는 두 가지를 동시에 정합니다. **트랜잭션의 운명**(커밋인가 롤백인가)과 **사용자가 받는 응답**(어떤 상태·코드인가).
 1부는 앞의 것, 2부는 뒤의 것을 밀도의 실제 코드로 봅니다.
 
-관련 사고: [pitfalls B-1](../ops/pitfalls.md) — catch 하고 「계속 진행」했는데 전부 롤백 · [D-2](../ops/pitfalls.md) — 멱등은 제약으로
+관련 사고: [pitfalls B-1](../pitfalls/B-persistence-context.md) — catch 하고 「계속 진행」했는데 전부 롤백 · [D-2](../pitfalls/D-concurrency.md) — 멱등은 제약으로
 
 ---
 

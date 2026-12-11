@@ -60,7 +60,7 @@ DB 스키마 설계, 결제/재화 시스템, 본인인증·회원가입 게이�
 
 ## 기술 핵심 — 주제별로 먼저 볼 곳
 
-문서가 기능 순서로 쌓여 있어, 백엔드 기술 주제별 입구를 따로 둡니다. 결정 = [`engineering-decisions`](./docs/design/engineering-decisions.md), 장애 = [`troubleshooting`](./docs/ops/troubleshooting.md), 함정 = [`pitfalls`](./docs/ops/pitfalls.md).
+문서가 기능 순서로 쌓여 있어, 백엔드 기술 주제별 입구를 따로 둡니다. 결정 = [`engineering-decisions`](./docs/design/engineering-decisions.md), 장애 = [`troubleshooting`](./docs/ops/troubleshooting.md), 함정 = [`pitfalls`](./docs/pitfalls/README.md).
 
 | 주제 | 무엇을 했나 | 어디 |
 |---|---|---|
@@ -158,13 +158,13 @@ DB 스키마 설계, 결제/재화 시스템, 본인인증·회원가입 게이�
 ### 3. 친구 초대(리퍼럴) — 3중 어뷰징 방지
 [`ReferralService.java`](./code-excerpts/ReferralService.java)
 
+**구현은 남기고 기능은 거둔 것입니다.** 회원들이 원한 건 아는 사람을 **피하는** 지인 차단이었고, 아는 사람을 **불러오는** 지인 초대와 방향이 어긋나 기능을 거뒀습니다. 코드는 지우지 않고 꺼 두었고, 끄는 방식의 기준은 [결정 §31](./docs/design/engineering-decisions.md)에 있습니다.
+
 보상 한도가 **무제한**인 정책에서, 자기 초대·재가입 파밍을 막기 위해 3중 방어를 설계했습니다.
 - 자기 자신 초대 금지 (**userId뿐 아니라 본인인증 CI 동일**까지 차단 → 부계정 우회 봉쇄)
 - `referrals` 유니크 2개 (초대 계정 1회 + **사람(CI 해시) 1회**)
 - 원장 멱등키를 **피초대자 CI 해시**로 잡음 (초대자는 무제한이라 초대자 CI로 잡으면 2번째부터 막힘 — 이 방향성이 핵심)
 - 초대 처리는 **가입 트랜잭션 커밋 후 별도 트랜잭션**에서 → 잘못된 `inviterId`가 회원가입 자체를 깨지 않음
-
-> 2026-11: 출시 뒤 실사용 0건이라 기능을 껐습니다. 지우지 않고 컨트롤러 빈만 만들지 않아 주소는 404, 옛 앱이 보내는 `inviterId` 는 명세에 남겨 무시합니다 → [결정 §31](./docs/design/engineering-decisions.md)
 
 ### 4. 광고비 대시보드 — 외부 API 연동 + 일 배치
 [`GoogleAdsClient.java`](./code-excerpts/GoogleAdsClient.java)
@@ -272,12 +272,12 @@ Google Ads·TikTok 광고비를 매일 당겨와 베리 매출과 합쳐 **ROAS�
 - [`docs/design/berry-ledger.md`](./docs/design/berry-ledger.md) — 베리 원장 설계 상세
 - [`docs/design/ad-spend.md`](./docs/design/ad-spend.md) — 광고비 연동 설계
 
-**손으로 다시 짜 보기** — `practice/`
-- [`practice/`](./practice/README.md) — 포폴에 쓴 것을 보지 않고 다시 설명하고 짜 보는 손코딩 문제집(단원마다 1 빈칸 · 2 뼈대만 보고 본문 · 3 처음부터)과 답지. DB 동시성 6단원, 스케줄러·비동기 2단원부터
+**실제로 밟은 함정** — `docs/pitfalls/`
+- [`docs/pitfalls/`](./docs/pitfalls/README.md) — 문법이 아니라 **여러 정상 동작이 겹칠 때** 깨진 것들을 장별로. A 프록시와 지연 로딩 · B 쓰기 시점과 영속성 컨텍스트 · C 트랜잭션 경계(자기호출·ThreadLocal·커밋 순서·`REQUIRES_NEW` 와 바깥 잠금·`@Scheduled`·`@Async` 실행기·외부 호출 타임아웃) · D 동시성(락·멱등·없는 행의 갭 락·운영 데드락) · E 스키마 · F 호환성 · G 판단(지표 오염·부분 증거·설정의 영향 범위)
+- [`docs/pitfalls/review-checklist.md`](./docs/pitfalls/review-checklist.md) — 위 함정을 겪고 나서 코드를 볼 때 실제로 확인하는 것만 모은 **코드 리뷰 체크리스트**
 
 **운영·인프라** — `docs/ops/`
 - [`docs/ops/troubleshooting.md`](./docs/ops/troubleshooting.md) — 실운영 트러블슈팅 35건
-- [`docs/ops/pitfalls.md`](./docs/ops/pitfalls.md) — **실제로 밟은 함정** (프록시·플러시 시점·전 칼럼 UPDATE·락·없는 행의 갭 락·운영 데드락 사례와 깬 조건·ThreadLocal·`@Async`와 커밋 순서·`REQUIRES_NEW` 와 바깥 잠금·`@Scheduled` 가 스레드 하나로 떨어진 이유와 `@Async` 는 왜 반대 답인가·설정 변경의 영향 범위·지표 오염)
 - [`docs/ops/scale-out-readiness.md`](./docs/ops/scale-out-readiness.md) — **서버가 N대가 되면** (한 대라서 공짜로 얻던 것 — 실행 한 번·메모리 하나·디스크와 연결 하나 — 을 범주별로 전수 점검. DB 제약으로 막아 둔 곳은 N대에서도 안전, 「읽고 → 하고 → 표시」 스케줄러는 먼저 차지하는 방식으로, 틀려도 되는 캐시와 틀리면 안 되는 한도·상태를 나눔, 채팅 브로커 중계·SSE pub/sub·오브젝트 스토리지, 늘리는 날의 순서)
 - [`docs/ops/monitoring-infra.md`](./docs/ops/monitoring-infra.md) — **운영 모니터링 구축기** (사무실 PC 한 대 + Tailscale 사설망 + Grafana·Loki·Prometheus·Uptime Kuma, 수집기 push 구조, Spring 지표를 관리 포트로 분리, 밟은 함정 13가지, 스크린샷 포함)
 - [`docs/ops/shared-db-neighbor-query.md`](./docs/ops/shared-db-neighbor-query.md) — **공용 DB 이웃 서비스의 DELETE 분석** (우리 서비스 코드가 아닌 이웃 서비스 배치가 백업 잠금을 거쳐 공용 DB 쓰기를 멈춘 사례. 범위 조건 + LIMIT 에서 옵티마이저가 엉뚱한 인덱스를 고른 원리, 복합 인덱스를 `=` 로 타게 바꾼 수정안, 운영·로컬 재현 전후 측정)
