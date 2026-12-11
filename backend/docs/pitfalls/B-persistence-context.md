@@ -324,7 +324,14 @@ setter 를 닫는 이유는 성능이 아니라 **불변식** — 같이 맞아�
 밀도는 반쯤만 지킵니다. 익명화는 `anonymizePersonalData()` 한 곳(탈퇴·쉘계정 정리 공용)인데, 탈퇴 상태(status·useYn·withdrawnAt)는
 setter 로 흩어져 있어 다른 탈퇴 경로가 생기면 하나를 빼먹을 수 있습니다 — `withdraw(...)` 로 묶을 후보입니다.
 
-부분 수정(PATCH)은 「안 보냄」과 「null 로 지움」을 구분해야 합니다 — `Optional` 필드의 명령 객체로 받고 `ifPresent` 로 반영합니다.
+부분 수정(PATCH)은 「안 보냄」과 「null 로 지움」을 구분해야 합니다. `Optional` 필드로는 안 됩니다 — Jackson 은 키가 없을 때와 `null` 일 때를 **둘 다 `Optional.empty()`** 로 만듭니다.
+세 상태(안 보냄·지움·값)를 담는 `JsonNullable`(jackson-databind-nullable) 필드로 받고, 보낸 것만 반영합니다.
+
+```java
+public record ProfilePatch(JsonNullable<String> job) { }   // 키 없음 → undefined, "job": null → of(null)
+
+patch.job().ifPresent(v -> this.job = v);                   // 보냈을 때만 — null 이면 지운다
+```
 `if (x != null)` 은 null 로 지우기를 표현하지 못합니다(위 매퍼 동적 SQL 과 같은 함정).
 
 **규칙** — 여러 경로가 만지는 엔티티는 `@DynamicUpdate`. 그리고 **준영속 객체를 오래 들고 있다가 `merge` 하지 않는다** —
