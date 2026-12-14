@@ -5,6 +5,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+import mildo.activity.service.ActivityLogService;
 import mildo.ad.event.ConversionEvent;
 import mildo.auth.entity.User;
 import mildo.auth.repository.UserRepository;
@@ -20,6 +22,7 @@ import mildo.token.repository.TokenAccountRepository;
 import mildo.token.repository.TokenTransactionRepository;
 
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * 베리 충전(결제 검증 → 유상 적립) 오케스트레이션.
@@ -40,8 +43,18 @@ public class TokenChargeService {
     private final TokenAccountRepository tokenAccountRepository;
     private final TokenTransactionRepository tokenTransactionRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final ActivityLogService activityLogService;
+    private final TransactionTemplate txTemplate;
 
-    @Transactional
+    /**
+     * 영수증을 검증하고 베리를 적립한다.
+     *
+     * <p><b>메서드에 {@code @Transactional} 을 붙이지 말 것(2026-12-14).</b> 스토어 검증은 외부 호출이라 상대가 느리면
+     * 그동안 DB 커넥션을 쥔다. 검증은 트랜잭션 밖에서 끝내고 {@link #credit} 만 짧은 트랜잭션으로 묶는다.</p>
+     *
+     * <p>검증과 적립 사이에 같은 영수증이 또 와도 이중 적립은 없다 — {@code (type, refType, refId)} 유니크 제약이 막는다.
+     * 검증 뒤 적립이 실패하면 앱이 같은 영수증으로 다시 부르면 된다.</p>
+     */
     public ChargeVerifyResponse verifyAndCredit(String email, ChargeVerifyRequest request, String idempotencyKey) {
         Long userId = userRepository.findByEmail(email)
                 .map(User::getId)
@@ -53,11 +66,18 @@ public class TokenChargeService {
         ChargeReceiptVerifier.VerifiedReceipt verified =
                 chargeReceiptVerifier.verify(request.getPlatform(), request.getPackageId(), request.getReceipt());
 
+        return txTemplate.execute(status ->
+                credit(userId, pkg, request.getPlatform(), verified.platformTransactionId(), idempotencyKey));
+    }
+
+    /** 적립과 커밋 뒤 이벤트 발행. 반드시 트랜잭션 안에서 부른다 — 밖이면 AFTER_COMMIT 리스너가 실행되지 않는다. */
+    private ChargeVerifyResponse credit(Long userId, ChargePackageResponse pkg, String platform,
+                                        String storeTransactionId, String idempotencyKey) {
         // #7 광고 결제 전환 판정 (creditPaid 전에):
         // - newCharge: 이 거래가 아직 기록 안 됨 → 새 충전. 멱등 replay(뒤로가기/재시도)면 false → 이벤트 스킵(이중집계 방지)
         // - firstPurchase: 이 유저의 첫 유상 충전 여부
         boolean newCharge = tokenTransactionRepository
-                .findByTypeAndRefTypeAndRefId(TokenTransactionType.EARN_CHARGE, REF_TYPE_CHARGE, verified.platformTransactionId())
+                .findByTypeAndRefTypeAndRefId(TokenTransactionType.EARN_CHARGE, REF_TYPE_CHARGE, storeTransactionId)
                 .isEmpty();
         boolean firstPurchase = !tokenTransactionRepository.existsByUserIdAndType(userId, TokenTransactionType.EARN_CHARGE);
 
@@ -67,7 +87,7 @@ public class TokenChargeService {
                 berries,
                 TokenTransactionType.EARN_CHARGE,
                 REF_TYPE_CHARGE,
-                verified.platformTransactionId(),
+                storeTransactionId,
                 idempotencyKey,
                 berries + " 베리 충전");
 
@@ -82,6 +102,11 @@ public class TokenChargeService {
                     pkg.getPrice(),
                     "KRW",
                     Map.of("packageId", pkg.getId(), "first_purchase", firstPurchase)));
+
+            // 활동로그(베리 충전) — 신규 충전일 때만, 결제수단(GOOGLE/APPLE) 포함. 트랜잭션 안에서 바로 부른다 —
+            // 커밋 뒤 저장은 활동 로그 쪽(AFTER_COMMIT 리스너)이 하고, 충전이 롤백되면 로그도 없다.
+            // ⚠️ afterCommit 으로 또 감싸지 말 것 — 커밋 후처리 단계에서 발행하면 로그가 사라진다(함정 C-5).
+            activityLogService.logBerryCharge(userId, berries, platform, account.getTotalBalance());
         }
 
         return ChargeVerifyResponse.builder()
@@ -108,6 +133,14 @@ public class TokenChargeService {
      */
     @Transactional
     public TokenTransaction clawbackByTransaction(String platformTransactionId) {
+        // 이미 회수한 건은 로그에 「회수」로 다시 찍지 않는다(2026-09-29). 구글 폴링은 최근 72시간 환불 목록을
+        // 매시간 다시 훑어서, 전에는 한 번만 빠진 환불이 로그엔 매시간 새로 회수된 것처럼 남았다(7/10 테스트 건 17회).
+        Optional<TokenTransaction> already = tokenTransactionRepository
+                .findByTypeAndRefTypeAndRefId(TokenTransactionType.CLAWBACK, REF_TYPE_CHARGE, platformTransactionId);
+        if (already.isPresent()) {
+            log.info("[CLAWBACK] 이미 회수된 환불 — 건너뜀: txId={}", platformTransactionId);
+            return already.get();
+        }
         return tokenTransactionRepository
                 .findByTypeAndRefTypeAndRefId(TokenTransactionType.EARN_CHARGE, REF_TYPE_CHARGE, platformTransactionId)
                 .map(charge -> {
@@ -120,5 +153,13 @@ public class TokenChargeService {
                     log.warn("[CLAWBACK] 환불 회수 대상 충전 거래 없음(베리 충전 아님 가능): txId={}", platformTransactionId);
                     return null;
                 });
+    }
+
+    /** 이 스토어 거래가 이미 회수됐는가 — 폴링 집계에서 「새로 회수」와 「이미 회수」를 가르는 데 쓴다. */
+    @Transactional(readOnly = true)
+    public boolean isClawedBack(String platformTransactionId) {
+        return tokenTransactionRepository
+                .findByTypeAndRefTypeAndRefId(TokenTransactionType.CLAWBACK, REF_TYPE_CHARGE, platformTransactionId)
+                .isPresent();
     }
 }
