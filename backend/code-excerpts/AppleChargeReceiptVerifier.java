@@ -13,6 +13,7 @@ import org.springframework.core.io.ResourceLoader;
 import org.springframework.stereotype.Component;
 import mildo.ex.CustomException;
 import mildo.ex.ErrorCode;
+import mildo.token.dto.ChargePackageResponse;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
@@ -40,6 +41,7 @@ public class AppleChargeReceiptVerifier implements PlatformChargeVerifier {
 
     private final ObjectMapper objectMapper;
     private final ResourceLoader resourceLoader;
+    private final TokenPackageCatalog tokenPackageCatalog;
     private final boolean appleVerifyEnabled;
     private final String bundleId;
     private final Long appAppleId;
@@ -51,12 +53,14 @@ public class AppleChargeReceiptVerifier implements PlatformChargeVerifier {
     public AppleChargeReceiptVerifier(
             ObjectMapper objectMapper,
             ResourceLoader resourceLoader,
+            TokenPackageCatalog tokenPackageCatalog,
             @Value("${token.charge.apple-verify:false}") boolean appleVerifyEnabled,
             @Value("${token.charge.apple.bundle-id:com.example.app}") String bundleId,
             @Value("${token.charge.apple.app-apple-id:6759034625}") Long appAppleId,
             @Value("${token.charge.apple.root-ca:classpath:apple/AppleRootCA-G3.cer}") String rootCaPath) {
         this.objectMapper = objectMapper;
         this.resourceLoader = resourceLoader;
+        this.tokenPackageCatalog = tokenPackageCatalog;
         this.appleVerifyEnabled = appleVerifyEnabled;
         this.bundleId = bundleId;
         this.appAppleId = appAppleId;
@@ -112,12 +116,31 @@ public class AppleChargeReceiptVerifier implements PlatformChargeVerifier {
             String txId = payload.getTransactionId();
             log.info("[APPLE] JWS 실검증 통과 → env={}, productId={}, txId={}",
                     payload.getEnvironment(), payload.getProductId(), txId);
+            requireSameProduct(packageId, payload.getProductId(), txId);
             return new ChargeReceiptVerifier.VerifiedReceipt(PLATFORM + ":" + txId);
         } catch (VerificationException e) {
             log.error("[APPLE] JWS 검증 실패(env={}, packageId={}): {}",
                     prod ? "Production" : "Sandbox", packageId, e.getMessage());
             throw new CustomException(ErrorCode.BAD_REQUEST, "영수증 검증에 실패했습니다");
         }
+    }
+
+    /**
+     * 실제로 산 상품(서명된 영수증)과 요청한 상품이 같은지 본다. 적립량은 요청의 packageId 로 정해지므로 다르면 거절한다.
+     * 문자열이 아니라 카탈로그의 상품으로 비교한다 — packageId 는 정식 id(berry_30)로 와도 같은 상품이다.
+     * (구글은 상품 id 를 조회 주소에 넣어 물어봐서 다르면 구글이 거절한다.)
+     */
+    private void requireSameProduct(String packageId, String paidProductId, String txId) {
+        String requested = canonicalId(packageId);
+        if (requested == null || !requested.equals(canonicalId(paidProductId))) {
+            log.error("[APPLE] 산 상품과 요청 상품이 다름 — 적립 안 함. 요청={}, 영수증={}, txId={}",
+                    packageId, paidProductId, txId);
+            throw new CustomException(ErrorCode.BAD_REQUEST, "영수증 검증에 실패했습니다");
+        }
+    }
+
+    private String canonicalId(String anyId) {
+        return tokenPackageCatalog.findById(anyId).map(ChargePackageResponse::getId).orElse(null);
     }
 
     /** JWS payload의 environment 필드만 미리 확인(서명검증 전) — verifier 라우팅용. 실패 시 샌드박스로 간주(안전). */
