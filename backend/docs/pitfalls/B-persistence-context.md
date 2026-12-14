@@ -70,7 +70,7 @@ repository 메서드도 같습니다. `save`·`saveAndFlush`·`delete` 에도 `@
 |---|---|---|
 | 탈퇴의 거래기록 보존 이관 | `save` 실패 → 「탈퇴는 계속」 | 0건(잠재) — 위와 같은 결과가 된다 |
 | 상대 분석 행 만들기 | 동시 생성의 유니크 위반 → 같은 트랜잭션에서 재조회 | catch 까지 가기 전에 갭 락 데드락 4건. 12/10 고침 — `INSERT IGNORE` + READ COMMITTED(함정 D-4 ⑤) |
-| 피드 댓글 좋아요 | 동시 두 번의 유니크 위반 → 「결과는 같다」며 무시 | 0건(잠재) — 두 번째 요청이 500 |
+| 피드 댓글 좋아요 | 동시 두 번의 유니크 위반 → 「결과는 같다」며 무시 | 0건(잠재) — 두 번째 요청이 500. 12/14 고침 — `INSERT IGNORE` + READ COMMITTED(아래 「댓글 좋아요」) |
 
 **고치는 방향 — 「잡아서 계속」이 진짜 되게 하는 법은 셋뿐**
 
@@ -84,6 +84,33 @@ repository 메서드도 같습니다. `save`·`saveAndFlush`·`delete` 에도 `@
 - ✅ **같은 회원 탈퇴가 겹치지 않게** — 진행 중 재요청은 즉시 409([장애 §35](../ops/troubleshooting.md)). 이번 예외의 방아쇠(두 요청이 같은 알림을 지움)가 사라졌다.
 - ✅ **알림 삭제를 벌크 DELETE 로** — `@Modifying @Query("DELETE … WHERE n.user.id = :userId")`. 읽지 않고 한 문장으로 지워, 이미 지워진 행이 있어도 「0행 삭제」로 끝난다(예외 없음, 멱등). 알림 수만큼 나가던 DELETE(N+1)도 1번. 누가 파생 삭제로 되돌리지 못하게 어노테이션을 검사하는 테스트를 붙였다.
 - ✅ **「계속 진행」 catch 두 곳 제거**(파기, 거래기록 이관) — 파기 실패 = 탈퇴 실패로 정직하게 두고 앱이 다시 시도한다.
+
+**댓글 좋아요 — 두 번째 방법(예외가 안 나는 쓰기)의 예.** 두 요청이 다투는 건 「이 댓글에 이 회원이 눌렀다」 한 줄이고, 유니크 제약이 한 줄만 허용합니다.
+
+```
+요청 1: 눌렀나? 없음 → save 성공 → 커밋 → 200
+요청 2: 눌렀나? 없음(1 이 커밋 전) → save → 유니크 위반 → 리포지토리 프록시가 rollback-only 표시
+        → catch 하고 「이미 눌린 상태」로 응답하려 함 → 커밋에서 UnexpectedRollbackException → 500
+```
+
+데이터는 맞고(한 줄) **응답만 틀립니다.** API 설명은 「멱등, 몇 번을 눌러도 200」이었습니다.
+
+```java
+@Transactional(isolation = Isolation.READ_COMMITTED)
+public FeedCommentLikeResponse like(Long viewerId, Long commentId) {
+    loadLikeableComment(commentId);
+    if (!likeRepository.existsByCommentIdAndUserId(commentId, viewerId)) {
+        likeRepository.insertIgnore(commentId, viewerId, LocalDateTime.now());   // 중복이면 예외 없이 0행
+    }
+    return likeState(commentId, true);                                            // COUNT
+}
+```
+
+- **왜 READ COMMITTED 인가** — 기본 REPEATABLE READ 는 첫 조회 때의 스냅샷으로 셉니다. 요청 1 이 방금 넣은 행이 요청 2 의 `COUNT` 에 안 보여
+  「눌렸는데 개수는 하나 모자란」 응답이 나갑니다. 예외만 없애고 여기서 멈추면 500 이 **조용히 틀린 숫자**로 바뀔 뿐입니다.
+- **취소도 같은 모양이었다** — 읽은 엔티티를 `delete` 하면 동시 두 번째는 「1행 지워져야 하는데 0행」으로 충돌해 409 였습니다.
+  벌크 `DELETE … WHERE` 한 문장으로 바꿔 0행이면 그대로 끝납니다(위 알림 삭제와 같은 처방).
+- 테스트는 「0행이어도 정상 응답」과 쿼리·격리 수준을 고정합니다. 실제 동시 실행은 DB 가 필요해 단위 테스트의 범위 밖입니다.
 
 **catch 를 걷어내 막은 더 큰 문제 — 돈.** catch 가 파기 예외를 삼키고 계속 가면 7 단계 **베리 소멸이 실행됩니다.** 소멸은 REQUIRES_NEW 라 그 자리에서 독립 커밋되고, 그 뒤 T 는 rollback-only 로 롤백됩니다. 결과는 **「계정은 그대로인데 베리만 사라진」 상태** — 코드 주석이 「소멸은 반드시 파기 뒤에」라며 막으려던 바로 그것을, catch 가 열어 두고 있었습니다. 9/19 에는 첫 요청이 이미 소멸을 끝낸 뒤라 잔액이 0이어서 피해가 없었습니다. 이제 파기 예외가 그대로 나가 7 에 닿지 않습니다(테스트로 고정).
 
