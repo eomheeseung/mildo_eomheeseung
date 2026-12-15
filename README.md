@@ -9,5 +9,5 @@
 
 - [설계 판단](./backend/docs/design/engineering-decisions.md) — 무엇을 왜 골랐나
 - [트러블슈팅](./backend/docs/ops/troubleshooting.md) — 운영 장애를 어떻게 규명했나
-- [실제로 밟은 함정](./backend/docs/pitfalls/README.md) — 정상 동작이 겹칠 때 무엇이 깨지나, 그리고 [코드 리뷰 체크리스트](./backend/docs/pitfalls/review-checklist.md)
+- [기술 노트](./backend/docs/pitfalls/README.md) — 정상 동작이 겹칠 때 무엇이 깨지나, 그리고 [코드 리뷰 체크리스트](./backend/docs/pitfalls/review-checklist.md)
 - [DB 동시성과 인덱스](./backend/docs/design/db-concurrency-and-index.md)

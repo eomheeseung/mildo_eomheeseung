@@ -4,7 +4,7 @@ title: eomheeseung
 description: 백엔드 설계와 운영 기록 — 소개팅·매칭 실서비스 mildo 의 백엔드
 lang: ko_KR
 share_title: "엄희승 — 백엔드 포트폴리오 | 실서비스 mildo 개발·운영"
-share_description: "가입 2,143명 실서비스를 0→1로 구현·배포·운영하며 남긴 설계 판단, 장애 기록, 실제로 밟은 함정 41개"
+share_description: "가입 2,143명 실서비스를 0→1로 구현·배포·운영하며 남긴 설계 판단, 장애 기록, 기술 노트 41개"
 remote_theme: just-the-docs/just-the-docs@v0.10.1
 plugins:
   - jekyll-remote-theme
@@ -81,27 +81,27 @@ defaults:
     values: { nav_exclude: true }
 
   - scope: { path: "backend/docs/pitfalls/README.md" }
-    values: { title: "실제로 밟은 함정", nav_order: 5, has_children: true }
+    values: { title: "기술 노트", nav_order: 5, has_children: true }
   - scope: { path: "backend/docs/pitfalls/A-proxy-lazy-loading.md" }
-    values: { title: "A. 프록시와 지연 로딩", parent: "실제로 밟은 함정", nav_order: 1 }
+    values: { title: "A. 프록시와 지연 로딩", parent: "기술 노트", nav_order: 1 }
   - scope: { path: "backend/docs/pitfalls/B-persistence-context.md" }
-    values: { title: "B. 쓰기 시점과 영속성 컨텍스트", parent: "실제로 밟은 함정", nav_order: 2 }
+    values: { title: "B. 쓰기 시점과 영속성 컨텍스트", parent: "기술 노트", nav_order: 2 }
   - scope: { path: "backend/docs/pitfalls/C-transaction-boundary.md" }
-    values: { title: "C. 트랜잭션 경계", parent: "실제로 밟은 함정", nav_order: 3 }
+    values: { title: "C. 트랜잭션 경계", parent: "기술 노트", nav_order: 3 }
   - scope: { path: "backend/docs/pitfalls/D-concurrency.md" }
-    values: { title: "D. 동시성", parent: "실제로 밟은 함정", nav_order: 4 }
+    values: { title: "D. 동시성", parent: "기술 노트", nav_order: 4 }
   - scope: { path: "backend/docs/pitfalls/E-schema.md" }
-    values: { title: "E. 스키마", parent: "실제로 밟은 함정", nav_order: 5 }
+    values: { title: "E. 스키마", parent: "기술 노트", nav_order: 5 }
   - scope: { path: "backend/docs/pitfalls/F-compatibility.md" }
-    values: { title: "F. 호환성", parent: "실제로 밟은 함정", nav_order: 6 }
+    values: { title: "F. 호환성", parent: "기술 노트", nav_order: 6 }
   - scope: { path: "backend/docs/pitfalls/G-judgment.md" }
-    values: { title: "G. 판단", parent: "실제로 밟은 함정", nav_order: 7 }
+    values: { title: "G. 판단", parent: "기술 노트", nav_order: 7 }
   - scope: { path: "backend/docs/pitfalls/I-payment.md" }
-    values: { title: "I. 결제와 베리", parent: "실제로 밟은 함정", nav_order: 9 }
+    values: { title: "I. 결제와 베리", parent: "기술 노트", nav_order: 9 }
   - scope: { path: "backend/docs/pitfalls/H-realtime.md" }
-    values: { title: "H. 실시간 채팅·알림", parent: "실제로 밟은 함정", nav_order: 8 }
+    values: { title: "H. 실시간 채팅·알림", parent: "기술 노트", nav_order: 8 }
   - scope: { path: "backend/docs/pitfalls/review-checklist.md" }
-    values: { title: "코드 리뷰 체크리스트", parent: "실제로 밟은 함정", nav_order: 10 }
+    values: { title: "코드 리뷰 체크리스트", parent: "기술 노트", nav_order: 10 }
 
   - scope: { path: "backend/code-excerpts/README.md" }
     values: { title: "코드 발췌", nav_order: 6 }

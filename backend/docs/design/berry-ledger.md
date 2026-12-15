@@ -3,7 +3,7 @@
 mildo의 유료 기능(매칭 신청·AI 채팅·통합 리포트 등)은 **베리**라는 인앱 재화로 차감합니다.
 구독제와 독립된 additive 도메인으로, **원장(ledger) 패턴**으로 구현했습니다.
 
-결제 확인·이중 적립·환불 회수처럼 실제로 어긋날 수 있었던 지점은 [함정 I 장](../pitfalls/I-payment.md) 에 따로 모았습니다.
+결제 확인·이중 적립·환불 회수처럼 실제로 어긋날 수 있었던 지점은 [노트 I 장](../pitfalls/I-payment.md) 에 따로 모았습니다.
 
 관련 코드: [`TokenLedgerService.java`](../../code-excerpts/TokenLedgerService.java) · [`TokenRewardEventListener.java`](../../code-excerpts/TokenRewardEventListener.java) · [`CiHasher.java`](../../code-excerpts/CiHasher.java)
 

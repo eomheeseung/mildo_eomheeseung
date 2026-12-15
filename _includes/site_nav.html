@@ -19,10 +19,10 @@
     {%- endfor %}
   </ul>
 </li>
-{%- assign kids = site.html_pages | where: "parent", "실제로 밟은 함정" | sort: "nav_order" -%}
-<li class="has-sub"><a href="{{ '/backend/docs/pitfalls/' | relative_url }}"{% if u contains '/docs/pitfalls/' %} aria-current="page"{% endif %}>함정</a><button class="sub-toggle" type="button" aria-expanded="false" aria-label="함정 하위 문서 펼치기"><i aria-hidden="true"></i></button>
+{%- assign kids = site.html_pages | where: "parent", "기술 노트" | sort: "nav_order" -%}
+<li class="has-sub"><a href="{{ '/backend/docs/pitfalls/' | relative_url }}"{% if u contains '/docs/pitfalls/' %} aria-current="page"{% endif %}>노트</a><button class="sub-toggle" type="button" aria-expanded="false" aria-label="함정 하위 문서 펼치기"><i aria-hidden="true"></i></button>
   <ul class="sub">
-    <li><a href="{{ '/backend/docs/pitfalls/' | relative_url }}">함정 전체</a></li>
+    <li><a href="{{ '/backend/docs/pitfalls/' | relative_url }}">노트 전체</a></li>
     {%- for p in kids %}
     <li><a href="{{ p.url | relative_url }}"{% if page.url == p.url %} aria-current="page"{% endif %}>{{ p.title }}</a></li>
     {%- endfor %}
