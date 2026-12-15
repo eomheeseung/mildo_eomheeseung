@@ -2,6 +2,9 @@
 # 화면 왼쪽 목차의 이름·순서는 아래 defaults 에서 정합니다(md 파일은 건드리지 않음).
 title: eomheeseung
 description: 백엔드 설계와 운영 기록 — 소개팅·매칭 실서비스 mildo 의 백엔드
+lang: ko_KR
+share_title: "엄희승 — 백엔드 포트폴리오 | 실서비스 mildo 개발·운영"
+share_description: "가입 2,143명 실서비스를 0→1로 구현·배포·운영하며 남긴 설계 판단, 장애 기록, 실제로 밟은 함정 41개"
 remote_theme: just-the-docs/just-the-docs@v0.10.1
 plugins:
   - jekyll-remote-theme
@@ -28,7 +31,7 @@ readme_index:
 
 defaults:
   - scope: { path: "" }
-    values: { layout: default }
+    values: { layout: default, image: /assets/img/og-card.png }
 
   - scope: { path: "README.md" }
     values: { title: "저장소 소개", nav_exclude: true, search_exclude: true }
