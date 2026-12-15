@@ -3,6 +3,8 @@
 mildo의 유료 기능(매칭 신청·AI 채팅·통합 리포트 등)은 **베리**라는 인앱 재화로 차감합니다.
 구독제와 독립된 additive 도메인으로, **원장(ledger) 패턴**으로 구현했습니다.
 
+결제 확인·이중 적립·환불 회수처럼 실제로 어긋날 수 있었던 지점은 [함정 I 장](../pitfalls/I-payment.md) 에 따로 모았습니다.
+
 관련 코드: [`TokenLedgerService.java`](../../code-excerpts/TokenLedgerService.java) · [`TokenRewardEventListener.java`](../../code-excerpts/TokenRewardEventListener.java) · [`CiHasher.java`](../../code-excerpts/CiHasher.java)
 
 ## 데이터 모델
@@ -24,8 +26,8 @@ mildo의 유료 기능(매칭 신청·AI 채팅·통합 리포트 등)은 **베�
 
 ### 2. 혼합 차감 → 환불 복원
 
-한 번의 차감에 유상·무상이 섞일 수 있습니다(무료분 우선/유료분 우선 정책).
-차감 시점의 `paidAmount`/`freeAmount` **분해량을 원장에 영속화**해, 환불·회수 시 **동일 비율로 정확히 복원**합니다.
+한 번의 차감에 유상·무상이 섞일 수 있습니다(유료분 먼저, 모자라면 무료 만료 임박분부터).
+차감 시점의 `paidAmount`/`freeAmount` **분해량을 원장에 영속화**해, 되돌려야 할 때 **같은 구성으로 복원**할 수 있게 했습니다. 실패할 수 있는 기능은 지금은 「성공했을 때만 차감」해서 되돌릴 일을 만들지 않습니다.
 
 ### 3. 1회성 보상의 멱등키 = 사람(CI 해시), userId 아님
 
