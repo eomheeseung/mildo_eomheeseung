@@ -94,6 +94,62 @@
           if (n && n.nodeType === 3) n.textContent = n.textContent.replace(/^\s*[—:.\-]\s*/, ' ');
         });
 
+        // 꼭지 제목: 앞 번호는 작은 파란 머리말로, 「 — 」 뒤는 회색 덧말로
+        main.querySelectorAll('h2:not(.text-delta)').forEach(function (h) {
+          var t = null;
+          for (var i = 0; i < h.childNodes.length; i++) {
+            var c = h.childNodes[i];
+            if (c.nodeType === 3 && c.textContent.trim()) { t = c; break; }
+            if (c.nodeType === 1 && !c.classList.contains('anchor-heading')) break;
+          }
+          if (!t) return;
+          var m = t.textContent.match(/^\s*([A-Z]-\d+|\d+)\.\s+/);
+          if (m) {
+            var num = document.createElement('span');
+            num.className = 'h-num';
+            num.textContent = /^\d+$/.test(m[1]) ? (m[1].length < 2 ? '0' + m[1] : m[1]) : m[1];
+            h.insertBefore(num, t);
+            t.textContent = t.textContent.slice(m[0].length);
+          }
+          var d = t.textContent.indexOf(' — ');
+          if (d > 0) {
+            var sub = document.createElement('span');
+            sub.className = 'h-sub';
+            var rest = document.createTextNode(t.textContent.slice(d));
+            t.textContent = t.textContent.slice(0, d);
+            sub.appendChild(rest);
+            while (t.nextSibling) sub.appendChild(t.nextSibling);
+            h.appendChild(sub);
+          }
+        });
+
+        // 문서 끝 「이어서 읽기」 — 왼쪽 목차 순서로 이전·다음 문서
+        var navLinks = [], seen = {};
+        document.querySelectorAll('.site-nav a.nav-list-link').forEach(function (a) {
+          var href = a.getAttribute('href');
+          if (!href || href.charAt(0) === '#' || seen[href]) return;
+          seen[href] = 1; navLinks.push(a);
+        });
+        var actives = document.querySelectorAll('.site-nav a.nav-list-link.active');
+        var cur = actives.length ? actives[actives.length - 1] : null;
+        var idx = cur ? navLinks.indexOf(cur) : -1;
+        if (idx >= 0) {
+          var card = function (a, label, cls, go) {
+            return '<a class="' + cls + '" href="' + a.getAttribute('href') + '"><span class="dn-label">' + label +
+              '</span><span class="dn-title">' + a.textContent.trim().replace(/</g, '&lt;') + '</span><span class="dn-go">' + go + '</span></a>';
+          };
+          var html2 = '';
+          if (idx > 0) html2 += card(navLinks[idx - 1], '이전 문서', 'prev', '← 읽기');
+          if (idx < navLinks.length - 1) html2 += card(navLinks[idx + 1], '다음 문서', 'next', '이어서 읽기 →');
+          if (html2) {
+            var dn = document.createElement('nav');
+            dn.className = 'doc-next';
+            dn.setAttribute('aria-label', '이어서 읽기');
+            dn.innerHTML = html2;
+            main.appendChild(dn);
+          }
+        }
+
         // 화면 밖 블록은 스크롤해 들어올 때 올라오며 나타남
         if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
           var vh = window.innerHeight;
