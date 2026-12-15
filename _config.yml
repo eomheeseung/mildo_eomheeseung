@@ -1,7 +1,7 @@
 # GitHub Pages 설정 — 저장소의 md 를 그대로 문서 사이트로 보여 줍니다.
 # 화면 왼쪽 목차의 이름·순서는 아래 defaults 에서 정합니다(md 파일은 건드리지 않음).
-title: mildo
-description: AI 페르소나 기반 소개팅·매칭 서비스의 백엔드 설계·운영 기록
+title: eomheeseung
+description: 백엔드 설계와 운영 기록 — 소개팅·매칭 실서비스 mildo 의 백엔드
 remote_theme: just-the-docs/just-the-docs@v0.10.1
 plugins:
   - jekyll-remote-theme

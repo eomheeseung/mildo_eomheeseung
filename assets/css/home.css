@@ -83,30 +83,63 @@ code { font-family: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; fon
 .stage { display: none; }
 @media (min-width: 900px) { .js .stage { display: block; } }
 
-/* 에이전트 — 검은 장 */
-.agent { background: #000; color: #f5f5f7; padding: 140px 22px; text-align: center; overflow: hidden; }
-.agent .kicker { color: #86868b; }
-.agent h2 { font-size: clamp(36px, 6vw, 64px); font-weight: 700; letter-spacing: -.04em; line-height: 1.1; margin-bottom: 20px; }
-.agent .lead { color: #a1a1a6; margin: 0 auto 22px; }
-.agent-shot { max-width: 1000px; margin: 70px auto 0; }
-.agent-shot img { border-radius: 22px; }
-.agent-shot figcaption { margin-top: 16px; color: #86868b; font-size: 14px; }
+
+/* 링크 — 알약 모양, 화살표가 밀려 나간다 */
+.go { display: inline-flex; align-items: center; gap: 8px; padding: 11px 22px; border-radius: 980px;
+  border: 1px solid var(--link); color: var(--link); font-size: 16px; font-weight: 600; line-height: 1;
+  transition: background .25s, color .25s, border-color .25s; }
+.go i { font-style: normal; display: inline-block; transition: transform .3s var(--ease); }
+.go:hover i { transform: translateX(4px); }
+.go:hover { background: var(--link); color: #fff; }
+.go-fill { background: var(--blue); border-color: var(--blue); color: #fff; }
+.go-fill:hover { background: #0077ed; border-color: #0077ed; }
+.go-light { border-color: rgba(255,255,255,.35); color: #f5f5f7; }
+.go-light:hover { background: #f5f5f7; border-color: #f5f5f7; color: #000; }
+.links { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+
+/* 숫자 띠 — 검은 장 */
+.facts { background: #000; color: #f5f5f7; padding: 100px 22px; }
+.facts-list { max-width: 1000px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 30px; }
+.facts-list li { border-top: 1px solid #333; padding-top: 22px; }
+.facts-list strong { display: block; font-size: clamp(36px, 4.6vw, 56px); font-weight: 700; letter-spacing: -.04em; line-height: 1.1; }
+.facts-list span { display: block; margin-top: 10px; color: #a1a1a6; font-size: 15px; }
+
+/* 운영 — 검은 장 */
+.ops { background: #000; color: #f5f5f7; padding: 150px 22px; text-align: center; }
+.ops .kicker, .agent .kicker { color: #86868b; }
+.ops h2, .agent h2, .decide h2 { font-size: clamp(36px, 6vw, 64px); font-weight: 700; letter-spacing: -.04em; line-height: 1.1; margin-bottom: 22px; }
+.ops .lead, .agent .lead { color: #a1a1a6; margin: 0 auto 30px; }
+
+/* 설계 판단 — 흰 장 */
+.decide { padding: 140px 22px; max-width: 1100px; margin: 0 auto; text-align: center; }
+.decide-grid { margin-top: 60px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; text-align: left; }
+.decide-grid li { background: var(--bg2); border-radius: 26px; padding: 36px 30px; display: flex; flex-direction: column; }
+.decide-grid h3 { font-size: 23px; font-weight: 700; letter-spacing: -.03em; line-height: 1.3; }
+.decide-grid p { margin: 14px 0 26px; color: #424245; font-size: 16px; line-height: 1.65; }
+.decide-grid .go { margin-top: auto; align-self: flex-start; padding: 9px 18px; font-size: 14px; }
+
+/* 에이전트 — 맨 끝, 검은 장 */
+.agent { background: #000; color: #f5f5f7; padding: 150px 22px 120px; text-align: center; overflow: hidden; }
+.agent-shots { max-width: 1100px; margin: 70px auto 0; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.shot img { border-radius: 20px; }
+.agent-cap { margin-top: 18px; color: #86868b; font-size: 14px; }
+.story-foot .go, .hero-cta .go { font-size: 17px; }
 
 /* 문서 — 가로로 넘기는 띠 */
-.docs { padding: 120px 0 110px; }
+.docs { background: var(--bg2); padding: 120px 0 110px; }
 .docs h2, .stack h2 { max-width: 1000px; margin: 0 auto 36px; padding: 0 22px; font-size: clamp(32px, 4.5vw, 48px); font-weight: 700; letter-spacing: -.04em; }
 .rail { display: flex; gap: 18px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 max(22px, calc((100vw - 1000px) / 2));
   padding: 6px max(22px, calc((100vw - 1000px) / 2)) 26px; scrollbar-width: thin; }
 .rail li { flex: 0 0 300px; scroll-snap-align: start; }
-.rail a { display: flex; flex-direction: column; height: 100%; min-height: 220px; background: var(--bg2); border-radius: 22px; padding: 28px;
+.rail a { display: flex; flex-direction: column; height: 100%; min-height: 220px; background: #fff; border-radius: 22px; padding: 28px;
   transition: transform .4s var(--ease), background .3s; }
-.rail a:hover { transform: scale(1.02); background: #ececf0; }
+.rail a:hover { transform: scale(1.02); box-shadow: 0 10px 30px rgba(0,0,0,.08); }
 .rail small { font-size: 13px; font-weight: 600; color: var(--sub); }
 .rail strong { margin-top: 10px; font-size: 24px; letter-spacing: -.03em; line-height: 1.25; }
 .rail span { margin-top: auto; padding-top: 22px; color: var(--sub); font-size: 15px; }
 
 /* 쓴 것 */
-.stack { padding: 40px 0 130px; }
+.stack { padding: 120px 0 130px; }
 .stack-list { max-width: 1000px; margin: 0 auto; padding: 0 22px; }
 .stack-list div { display: grid; grid-template-columns: 160px 1fr; gap: 20px; padding: 20px 0; border-top: 1px solid var(--line); font-size: 19px; }
 .stack-list dt { color: var(--sub); }
@@ -121,6 +154,10 @@ code { font-family: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; fon
 .js .rise { transform: scale(.9); opacity: .4; transition: transform 1.2s var(--ease), opacity 1.2s var(--ease); }
 .js .rise.in { transform: none; opacity: 1; }
 
+@media (max-width: 860px) {
+  .facts-list { grid-template-columns: repeat(2, 1fr); }
+  .decide-grid, .agent-shots { grid-template-columns: 1fr; }
+}
 @media (max-width: 700px) {
   .gnav-links { gap: 14px; font-size: 12px; }
   .gnav-links li:nth-child(4) { display: none; }
