@@ -351,3 +351,60 @@ html.is-dark .top-nav a { color: #d1d1d6; }
   .side-bar .site-nav { padding-top: 1rem; }
 }
 @media (min-width: 50rem) and (max-width: 74rem) { .main-header .search { display: none; } }
+
+// ── 위쪽 메뉴 하위 문서 (첫 화면과 같은 모양) ──
+.top-nav .has-sub { position: relative; display: flex; align-items: center; }
+.sub-toggle, .doc-menu-toggle { display: none; }
+.top-nav .sub {
+  position: absolute; top: calc(100% + 8px); left: 50%; transform: translate(-50%, 6px);
+  min-width: 250px; max-height: 70vh; overflow-y: auto; list-style: none; margin: 0;
+  background: $body-background-color; border-radius: 18px; padding: 8px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .14), 0 0 0 1px rgba(127, 127, 127, .12);
+  opacity: 0; visibility: hidden; transition: opacity .2s, transform .25s, visibility .2s; z-index: 300;
+  display: block;
+}
+.top-nav .has-sub::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 12px; }
+.top-nav .has-sub:hover .sub, .top-nav .has-sub:focus-within .sub { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+.top-nav .sub a { display: block; padding: 9px 14px; border-radius: 10px; font-size: 14px; white-space: nowrap; background: none; }
+.top-nav .sub a:hover, .top-nav .sub a[aria-current="page"] { background: $sidebar-color; color: $body-heading-color; }
+.top-nav .sub a[aria-current="page"] { font-weight: 650; }
+.top-nav .sub li:first-child a { color: $nav-child-link-color; font-size: 13px; }
+
+// 좁은 화면 — 첫 화면처럼 로고 + 메뉴 버튼, 펼치면 묶음과 하위 문서. 왼쪽 목차 칸은 숨긴다
+@media (max-width: 49.99rem) {
+  .side-bar { display: none !important; }
+  .main-header {
+    display: flex !important; position: sticky; top: 0; z-index: 200;
+    height: 56px; padding: 0 8px 0 18px; border-bottom: 1px solid $border-color;
+  }
+  .main-header .search { display: none; }
+  .doc-logo { display: block !important; }
+  .doc-menu-toggle {
+    display: block; margin-left: auto; width: 44px; height: 44px; border: 0; background: none; cursor: pointer; position: relative;
+    span { position: absolute; left: 13px; right: 13px; height: 1.5px; background: $body-heading-color; transition: transform .3s, top .3s; }
+    span:first-child { top: 18px; } span:last-child { top: 25px; }
+  }
+  .menu-open .doc-menu-toggle span:first-child { top: 21.5px; transform: rotate(45deg); }
+  .menu-open .doc-menu-toggle span:last-child { top: 21.5px; transform: rotate(-45deg); }
+  .top-nav {
+    display: block !important; position: absolute; top: 56px; left: 0; right: 0; padding: 8px 14px 18px;
+    background: $body-background-color; border-bottom: 1px solid $border-color;
+    max-height: calc(100vh - 56px); overflow-y: auto;
+    opacity: 0; visibility: hidden; transform: translateY(-8px); transition: opacity .25s, transform .25s, visibility .25s;
+  }
+  .menu-open .top-nav { opacity: 1; visibility: visible; transform: none; }
+  .top-nav ul { flex-direction: column; align-items: stretch; gap: 0; }
+  .top-nav a { font-size: 17px; padding: 13px 10px; border-radius: 10px; }
+  .top-nav a.gh { margin: 8px 0 0; justify-content: center; }
+  .top-nav .has-sub { flex-wrap: wrap; }
+  .top-nav .has-sub > a { flex: 1; }
+  .sub-toggle {
+    display: block; width: 44px; height: 44px; border: 0; background: none; cursor: pointer; position: relative;
+    i { position: absolute; left: 17px; top: 15px; width: 9px; height: 9px; border-right: 1.5px solid $nav-child-link-color; border-bottom: 1.5px solid $nav-child-link-color; transform: rotate(45deg); transition: transform .25s, top .25s; }
+  }
+  .has-sub.open .sub-toggle i { transform: rotate(-135deg); top: 20px; }
+  .top-nav .sub { position: static; transform: none; opacity: 1; visibility: visible; box-shadow: none; background: none; min-width: 0; width: 100%; padding: 0 0 8px 12px; display: none; max-height: none; }
+  .top-nav .has-sub.open .sub { display: block; }
+  .top-nav .has-sub::after { display: none; }
+  .top-nav .sub a { font-size: 15px; padding: 10px; white-space: normal; }
+}

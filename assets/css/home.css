@@ -250,3 +250,28 @@ code { font-family: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; fon
 .prose ul.scope-cards > li { margin: 0; padding: 24px 24px 22px; background: var(--bg2); border-radius: 22px; font-size: 15.5px; line-height: 1.65; }
 .prose ul.scope-cards > li > strong:first-child { display: block; font-size: 19px; letter-spacing: -.02em; margin-bottom: 8px; }
 @media (max-width: 700px) { .prose ul.scope-cards { grid-template-columns: 1fr; } .prose { padding-top: 80px; } }
+
+/* ── 위쪽 메뉴 하위 문서 ── */
+.gnav-links .has-sub { position: relative; display: flex; align-items: center; }
+.sub-toggle { display: none; }
+.gnav-links .sub { position: absolute; top: calc(100% + 8px); left: 50%; transform: translate(-50%, 6px); min-width: 250px; max-height: 70vh; overflow-y: auto;
+  background: rgba(255,255,255,.98); border-radius: 18px; padding: 8px; box-shadow: 0 18px 50px rgba(0,0,0,.14), 0 0 0 1px rgba(0,0,0,.04);
+  opacity: 0; visibility: hidden; transition: opacity .2s, transform .25s var(--ease), visibility .2s; z-index: 20; }
+.gnav-links .has-sub::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 12px; }
+.gnav-links .has-sub:hover .sub, .gnav-links .has-sub:focus-within .sub { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+.gnav-links .sub a { display: block; padding: 9px 14px; border-radius: 10px; font-size: 14px; font-weight: 500; white-space: nowrap; color: #424245; background: none; }
+.gnav-links .sub a:hover { background: var(--bg2); color: var(--ink); }
+.gnav-links .sub a[aria-current="page"] { background: var(--bg2); color: var(--ink); font-weight: 650; }
+.gnav-links .sub li:first-child a { color: var(--sub); font-size: 13px; }
+@media (max-width: 700px) {
+  .gnav-links { max-height: calc(100vh - 56px); overflow-y: auto; }
+  .gnav-links .has-sub { flex-wrap: wrap; }
+  .gnav-links .has-sub > a { flex: 1; }
+  .sub-toggle { display: block; width: 44px; height: 44px; border: 0; background: none; cursor: pointer; position: relative; }
+  .sub-toggle i { position: absolute; left: 17px; top: 15px; width: 9px; height: 9px; border-right: 1.5px solid var(--sub); border-bottom: 1.5px solid var(--sub); transform: rotate(45deg); transition: transform .25s var(--ease), top .25s; }
+  .has-sub.open .sub-toggle i { transform: rotate(-135deg); top: 20px; }
+  .gnav-links .sub { position: static; transform: none; opacity: 1; visibility: visible; box-shadow: none; background: none; min-width: 0; width: 100%; padding: 0 0 8px 12px; display: none; max-height: none; }
+  .gnav-links .has-sub.open .sub { display: block; }
+  .gnav-links .has-sub::after { display: none; }
+  .gnav-links .sub a { font-size: 15px; padding: 10px 10px; white-space: normal; }
+}

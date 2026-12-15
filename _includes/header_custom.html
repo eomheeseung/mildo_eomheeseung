@@ -1,6 +1,8 @@
 <a class="doc-logo" href="{{ '/' | relative_url }}">{{ site.title }}</a>
-<nav class="top-nav" aria-label="주요 메뉴">
+<button class="doc-menu-toggle" type="button" aria-expanded="false" aria-controls="doc-nav" aria-label="메뉴 열기"><span></span><span></span></button>
+<nav class="top-nav" id="doc-nav" aria-label="주요 메뉴">
   <ul>
     {% include site_nav.html %}
   </ul>
 </nav>
+<script src="{{ '/assets/js/nav.js' | relative_url }}" defer></script>

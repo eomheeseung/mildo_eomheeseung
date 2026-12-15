@@ -1,9 +1,49 @@
-{%- comment -%} 첫 화면·소개·문서 페이지가 같이 쓰는 위쪽 메뉴 (li 만) {%- endcomment -%}
+{%- comment -%} 첫 화면·소개·문서 페이지가 같이 쓰는 위쪽 메뉴 (li 만). 묶음마다 하위 문서를 펼친다 — 왼쪽 목차와 같은 순서 {%- endcomment -%}
 {%- assign u = page.url -%}
 <li><a href="{{ '/backend/' | relative_url }}"{% if u == '/backend/' %} aria-current="page"{% endif %}>소개</a></li>
-<li><a href="{{ '/backend/docs/design/' | relative_url }}"{% if u contains '/docs/design/' %} aria-current="page"{% endif %}>설계</a></li>
-<li><a href="{{ '/backend/docs/ops/' | relative_url }}"{% if u contains '/docs/ops/' %} aria-current="page"{% endif %}>운영·장애</a></li>
-<li><a href="{{ '/backend/docs/pitfalls/' | relative_url }}"{% if u contains '/docs/pitfalls/' %} aria-current="page"{% endif %}>함정</a></li>
-<li><a href="{{ '/frontend/' | relative_url }}"{% if u contains '/frontend/' %} aria-current="page"{% endif %}>프론트엔드</a></li>
-<li><a href="{{ '/agent/' | relative_url }}"{% if u contains '/agent/' %} aria-current="page"{% endif %}>에이전트</a></li>
+{%- assign kids = site.html_pages | where: "parent", "설계" | sort: "nav_order" -%}
+<li class="has-sub"><a href="{{ '/backend/docs/design/' | relative_url }}"{% if u contains '/docs/design/' %} aria-current="page"{% endif %}>설계</a><button class="sub-toggle" type="button" aria-expanded="false" aria-label="설계 하위 문서 펼치기"><i aria-hidden="true"></i></button>
+  <ul class="sub">
+    <li><a href="{{ '/backend/docs/design/' | relative_url }}">설계 전체</a></li>
+    {%- for p in kids %}
+    <li><a href="{{ p.url | relative_url }}"{% if page.url == p.url %} aria-current="page"{% endif %}>{{ p.title }}</a></li>
+    {%- endfor %}
+  </ul>
+</li>
+{%- assign kids = site.html_pages | where: "parent", "운영·장애" | sort: "nav_order" -%}
+<li class="has-sub"><a href="{{ '/backend/docs/ops/' | relative_url }}"{% if u contains '/docs/ops/' %} aria-current="page"{% endif %}>운영·장애</a><button class="sub-toggle" type="button" aria-expanded="false" aria-label="운영·장애 하위 문서 펼치기"><i aria-hidden="true"></i></button>
+  <ul class="sub">
+    <li><a href="{{ '/backend/docs/ops/' | relative_url }}">운영·장애 전체</a></li>
+    {%- for p in kids %}
+    <li><a href="{{ p.url | relative_url }}"{% if page.url == p.url %} aria-current="page"{% endif %}>{{ p.title }}</a></li>
+    {%- endfor %}
+  </ul>
+</li>
+{%- assign kids = site.html_pages | where: "parent", "실제로 밟은 함정" | sort: "nav_order" -%}
+<li class="has-sub"><a href="{{ '/backend/docs/pitfalls/' | relative_url }}"{% if u contains '/docs/pitfalls/' %} aria-current="page"{% endif %}>함정</a><button class="sub-toggle" type="button" aria-expanded="false" aria-label="함정 하위 문서 펼치기"><i aria-hidden="true"></i></button>
+  <ul class="sub">
+    <li><a href="{{ '/backend/docs/pitfalls/' | relative_url }}">함정 전체</a></li>
+    {%- for p in kids %}
+    <li><a href="{{ p.url | relative_url }}"{% if page.url == p.url %} aria-current="page"{% endif %}>{{ p.title }}</a></li>
+    {%- endfor %}
+  </ul>
+</li>
+{%- assign kids = site.html_pages | where: "parent", "프론트엔드 (iOS·Android)" | sort: "nav_order" -%}
+<li class="has-sub"><a href="{{ '/frontend/' | relative_url }}"{% if u contains '/frontend/' %} aria-current="page"{% endif %}>프론트엔드</a><button class="sub-toggle" type="button" aria-expanded="false" aria-label="프론트엔드 하위 문서 펼치기"><i aria-hidden="true"></i></button>
+  <ul class="sub">
+    <li><a href="{{ '/frontend/' | relative_url }}">프론트엔드 전체</a></li>
+    {%- for p in kids %}
+    <li><a href="{{ p.url | relative_url }}"{% if page.url == p.url %} aria-current="page"{% endif %}>{{ p.title }}</a></li>
+    {%- endfor %}
+  </ul>
+</li>
+{%- assign kids = site.html_pages | where: "parent", "AI 에이전트 파이프라인" | sort: "nav_order" -%}
+<li class="has-sub"><a href="{{ '/agent/' | relative_url }}"{% if u contains '/agent/' %} aria-current="page"{% endif %}>에이전트</a><button class="sub-toggle" type="button" aria-expanded="false" aria-label="에이전트 하위 문서 펼치기"><i aria-hidden="true"></i></button>
+  <ul class="sub">
+    <li><a href="{{ '/agent/' | relative_url }}">에이전트 전체</a></li>
+    {%- for p in kids %}
+    <li><a href="{{ p.url | relative_url }}"{% if page.url == p.url %} aria-current="page"{% endif %}>{{ p.title }}</a></li>
+    {%- endfor %}
+  </ul>
+</li>
 <li><a class="gh" href="https://github.com/eomheeseung/mildo_eomheeseung"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a></li>
