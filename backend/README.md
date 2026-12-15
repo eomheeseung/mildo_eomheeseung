@@ -72,6 +72,7 @@ DB 스키마 설계, 결제/재화 시스템, 본인인증·회원가입 게이�
 | **JPA 동작** | N+1(페치 조인·DTO 직접 조회), 쓰기 지연과 flush 시점, 전 칼럼 UPDATE 가 남의 칼럼을 덮음, IDENTITY 키와 `save()` 순서 | 함정 A·B, 장애 §27·§32 |
 | **비동기·가상 스레드** | 긴 AI 요청을 `202 + 상태 조회`로, 가상 스레드에서 사라진 동시 실행 상한을 세마포어로, 응답 대기 초과는 재시도 안 함, 외부 대기 시간 상한, `@Scheduled` 기본값이 한 줄이라 25개 작업이 스레드 하나에 줄 선 함정(가상 vs 플랫폼 스레드, 병렬로 바꿀 때 확인할 것), 같은 원인인데 `@Async` 는 답이 가상 스레드인 이유 | 결정 §1·§21·§34·§39, 장애 §21·§29, 함정 C-7·C-8 |
 | **성능·캐시** | 홈 응답 1.43초의 원인(버퍼 풀에서 밀려나는 후보 전원 조회) → 보는 사람과 무관한 것만 60초 공용 묶음, 그 묶음의 만료 순간을 사용자가 떠안던 5~50초 멈춤을 스케줄러 미리 교체로, 카드 한 줄 때문에 후보 전원을 세던 5초 멈춤, 옵티마이저 비용 오판 분석 | 결정 §36, 장애 §28, [공용 DB 쿼리 분석](./docs/ops/shared-db-neighbor-query.md) |
+| **실시간 채팅·알림** | WebSocket+STOMP(채팅)·SSE(알림), 스케줄러가 없어 조용히 꺼져 있던 하트비트, `CONNECT` 인증과 프레임마다 방 권한, `EventSource` 헤더 제약·비동기 디스패치 재진입, 앱이 먼저 그린 말풍선의 실패 알림, 커밋 뒤 전송, 메모리 브로커의 서버 한 대 전제 | [실시간 채팅·알림](./docs/design/realtime-websocket.md), 함정 H |
 | **확장(스케일 아웃)** | 서버가 N대가 되면 깨지는 곳 전수 점검 — 스케줄러 중복 실행, 메모리 상태, 실시간 연결, 로컬 파일. DB 제약으로 막아 둔 곳은 그대로 안전 | [서버가 N대가 되면](./docs/ops/scale-out-readiness.md) |
 | **데이터 설계** | 매번 세지 않고 상태로 저장(연속 출석), 바뀌는 값은 자리표시로 저장하고 보여 줄 때 채움, 대조값(HMAC)·표시값 분리 | 결정 §13·§22·§32, 장애 §14 |
 | **안전한 변경** | 테스트 없는 코드는 특성화 테스트부터, 옛 앱 호환(필드는 추가만, 새 동작은 새 API·옵트인), 같은 테스트로 Java·코틀린 두 구현 검증 | 결정 §17·§31·§37·§38 |
@@ -273,7 +274,7 @@ Google Ads·TikTok 광고비를 매일 당겨와 베리 매출과 합쳐 **ROAS�
 - [`docs/design/flows.md`](./docs/design/flows.md) — 주요 플로우(결제·가입 시퀀스)
 - [`docs/design/berry-ledger.md`](./docs/design/berry-ledger.md) — 베리 원장 설계 상세
 - [`docs/design/ad-spend.md`](./docs/design/ad-spend.md) — 광고비 연동 설계
-- [`docs/design/realtime-websocket.md`](./docs/design/realtime-websocket.md) — **실시간 연결 WebSocket·STOMP** (SSE 와 나눈 기준, TCP → WebSocket → STOMP 층, `/topic`·`/user/queue` 주소, `CONNECT` 때 JWT·방 권한은 매 프레임, 커밋 뒤 전송, 하트비트와 nginx 5분, 서버 N대에서 메모리 브로커가 깨지는 곳)
+- [`docs/design/realtime-websocket.md`](./docs/design/realtime-websocket.md) — **실시간 채팅·알림 WebSocket·STOMP·SSE** (SSE 와 나눈 기준, TCP → WebSocket → STOMP 층, `/topic`·`/user/queue` 주소, `CONNECT` 때 JWT·방 권한은 매 프레임, 커밋 뒤 전송, 하트비트와 nginx 5분, 서버 N대에서 메모리 브로커가 깨지는 곳)
 
 **실제로 밟은 함정** — `docs/pitfalls/`
 - [`docs/pitfalls/`](./docs/pitfalls/README.md) — 문법이 아니라 **여러 정상 동작이 겹칠 때** 깨진 것들을 장별로. A 프록시와 지연 로딩 · B 쓰기 시점과 영속성 컨텍스트 · C 트랜잭션 경계(자기호출·ThreadLocal·커밋 순서·`REQUIRES_NEW` 와 바깥 잠금·`@Scheduled`·`@Async` 실행기·외부 호출 타임아웃) · D 동시성(락·멱등·없는 행의 갭 락·운영 데드락) · E 스키마 · F 호환성 · G 판단(지표 오염·부분 증거·설정의 영향 범위)

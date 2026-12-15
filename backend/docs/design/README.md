@@ -12,4 +12,4 @@
 | [예외와 트랜잭션](./exceptions-and-transactions.md) | 무엇이 커밋·롤백을 정하나, 예외는 어떻게 쓰나 |
 | [베리(재화) 원장](./berry-ledger.md) | 인앱 재화의 적립·차감·회수 |
 | [광고비 대시보드](./ad-spend.md) | 외부 API 연동과 일 배치 |
-| [실시간 연결 (WebSocket·STOMP)](./realtime-websocket.md) | 왜 HTTP 로는 안 되나, 주소·인증·커밋 뒤 전송·하트비트, 서버가 늘면 깨지는 것 |
+| [실시간 채팅·알림 (WebSocket·SSE)](./realtime-websocket.md) | 왜 HTTP 로는 안 되나, 주소·인증·커밋 뒤 전송·하트비트, 서버가 늘면 깨지는 것 |
