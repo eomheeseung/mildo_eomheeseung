@@ -5,4 +5,4 @@
     {% include site_nav.html %}
   </ul>
 </nav>
-<script src="{{ '/assets/js/nav.js' | relative_url }}" defer></script>
+<script src="{{ '/assets/js/nav.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
