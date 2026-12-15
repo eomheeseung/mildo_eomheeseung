@@ -330,3 +330,24 @@ html.is-dark .main-content p.takeaway { background: rgba(77, 163, 255, .1); }
   }
 }
 @media (max-width: 50rem) { .main-content ul.scope-cards { grid-template-columns: 1fr; } }
+
+// ── 위쪽 띠를 첫 화면과 같게: 왼쪽 로고 · 가운데 검색 · 오른쪽 알약 메뉴 ──
+.main-header { height: 56px; padding-left: 22px; }
+.doc-logo {
+  order: -1; flex: 0 0 auto;
+  font-size: 18px; font-weight: 700; letter-spacing: -0.02em;
+  color: $body-heading-color !important; text-decoration: none; background-image: none;
+}
+.main-header .search { flex: 0 1 260px; max-width: 260px; margin-left: auto; }
+.main-header .search-input-wrap { border-radius: 980px; }
+.top-nav { padding-right: 16px; }
+.top-nav a { padding: 7px 13px; color: #424245; }
+html.is-dark .top-nav a { color: #d1d1d6; }
+.top-nav a.gh:hover { background: $body-heading-color; color: $body-background-color; border-color: $body-heading-color; }
+@media (max-width: 49.99rem) { .doc-logo { display: none; } }
+@media (min-width: 50rem) {
+  // 위쪽 띠에 로고가 생겼으니 왼쪽 목차 맨 위 사이트 이름 칸은 뺀다 (좁은 화면에선 메뉴 버튼이 있어 남긴다)
+  .side-bar .site-header { display: none; }
+  .side-bar .site-nav { padding-top: 1rem; }
+}
+@media (min-width: 50rem) and (max-width: 74rem) { .main-header .search { display: none; } }

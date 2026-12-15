@@ -1,0 +1,9 @@
+<header class="gnav" id="gnav">
+  <nav class="gnav-inner" aria-label="주요 메뉴">
+    <a class="gnav-logo" href="{{ '/' | relative_url }}">{{ site.title }}</a>
+    <button class="gnav-toggle" type="button" aria-expanded="false" aria-controls="gnav-links" aria-label="메뉴 열기"><span></span><span></span></button>
+    <ul class="gnav-links" id="gnav-links">
+      {% include site_nav.html %}
+    </ul>
+  </nav>
+</header>

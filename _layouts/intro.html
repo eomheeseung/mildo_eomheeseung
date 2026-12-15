@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>백엔드 소개 — {{ site.title }}</title>
+  <meta name="description" content="소개팅·매칭 실서비스 mildo 의 백엔드 — 역할, 운영 범위, 실운영 지표, 설계 판단과 장애 기록으로 가는 길">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="{{ '/assets/css/home.css' | relative_url }}">
+  <script>document.documentElement.classList.add('js');</script>
+</head>
+<body class="intro-page">
+
+{% include gnav.html %}
+
+<main>
+  <section class="hero intro-hero" aria-labelledby="intro-title">
+    <p class="kicker fade">백엔드 소개</p>
+    <h1 id="intro-title" class="fade">mildo 백엔드</h1>
+    <p class="hero-sub fade">AI 페르소나 기반 소개팅·매칭 서비스 mildo 의 서버입니다.<br>회원가입부터 결제·AI·관리자·광고비까지 0→1로 구현·배포·운영했습니다.</p>
+    <p class="hero-cta fade">
+      <a class="go go-fill" href="#intro-body">소개 읽기 <i aria-hidden="true">↓</i></a>
+      <a class="go" href="{{ '/backend/docs/design/engineering-decisions.html' | relative_url }}">설계 판단 <i aria-hidden="true">→</i></a>
+    </p>
+  </section>
+
+  <section class="facts" aria-label="실운영 지표 (2026.11.04 누적)">
+    <ul class="facts-list">
+      <li class="fade"><strong>2,143명</strong><span>가입 (탈퇴 포함)</span></li>
+      <li class="fade"><strong>1,439명</strong><span>활성 회원</span></li>
+      <li class="fade"><strong>1,600건</strong><span>매칭 신청</span></li>
+      <li class="fade"><strong>60,787회</strong><span>AI 호출 · 성공 98.4%</span></li>
+    </ul>
+    <p class="facts-note fade">2026.11.04 까지 누적 · 테스트·운영 계정 제외</p>
+  </section>
+
+  <article class="prose" id="intro-body">
+    {{ content }}
+  </article>
+</main>
+
+<footer class="foot">
+  <p><a href="{{ '/' | relative_url }}">← 첫 화면으로</a> · 이 사이트는 <a href="https://github.com/eomheeseung/mildo_eomheeseung">GitHub 저장소</a>의 문서로 만들어집니다.</p>
+</footer>
+
+<script>
+  // 운영 범위 목록 → 카드, 「 — 」 앞 굵은 말이 카드 제목
+  (function () {
+    var hs = document.querySelectorAll('.prose h2');
+    for (var i = 0; i < hs.length; i++) {
+      if (hs[i].textContent.indexOf('운영 범위') < 0) continue;
+      var el = hs[i].nextElementSibling;
+      while (el && el.tagName !== 'UL' && el.tagName !== 'H2') el = el.nextElementSibling;
+      if (!el || el.tagName !== 'UL') break;
+      el.classList.add('scope-cards');
+      el.querySelectorAll(':scope > li > strong:first-child').forEach(function (s) {
+        var n = s.nextSibling;
+        if (n && n.nodeType === 3) n.textContent = n.textContent.replace(/^\s*—\s*/, '');
+      });
+    }
+    // 표는 가로로 넘치면 밀어 보게
+    document.querySelectorAll('.prose table').forEach(function (t) {
+      var w = document.createElement('div'); w.className = 'table-wrap';
+      t.parentNode.insertBefore(w, t); w.appendChild(t);
+    });
+  })();
+</script>
+<script src="{{ '/assets/js/home.js' | relative_url }}"></script>
+</body>
+</html>
