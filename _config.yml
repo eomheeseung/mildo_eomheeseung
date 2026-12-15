@@ -6,6 +6,7 @@ remote_theme: just-the-docs/just-the-docs@v0.10.1
 plugins:
   - jekyll-remote-theme
   - jekyll-relative-links
+  - jekyll-readme-index
   - jekyll-optional-front-matter
 
 color_scheme: mildo
@@ -21,9 +22,12 @@ aux_links:
 relative_links:
   enabled: true
   collections: false
-# 폴더의 README.md 를 그 폴더 주소로 — 플러그인 대신 아래에서 직접 지정
+# 폴더의 README.md 를 그 폴더 주소로. 플러그인이 README 없는 폴더에 하위 폴더의 README 를 끌어올려서,
+# backend/docs 에도 README 를 둔다.
 readme_index:
-  enabled: false
+  enabled: true
+  remove_originals: true
+  with_frontmatter: true
 
 defaults:
   - scope: { path: "" }
@@ -32,10 +36,12 @@ defaults:
   - scope: { path: "README.md" }
     values: { title: "저장소 소개", nav_exclude: true, search_exclude: true }
   - scope: { path: "backend/README.md" }
-    values: { title: "백엔드 소개", nav_order: 2, permalink: /backend/ }
+    values: { title: "백엔드 소개", nav_order: 2 }
 
+  - scope: { path: "backend/docs/README.md" }
+    values: { title: "문서", nav_exclude: true }
   - scope: { path: "backend/docs/design/README.md" }
-    values: { title: "설계", nav_order: 3, has_children: true, permalink: /backend/docs/design/ }
+    values: { title: "설계", nav_order: 3, has_children: true }
   - scope: { path: "backend/docs/design/engineering-decisions.md" }
     values: { title: "설계 판단 — 왜 그렇게 했나", parent: "설계", nav_order: 1 }
   - scope: { path: "backend/docs/design/architecture.md" }
@@ -54,7 +60,7 @@ defaults:
     values: { title: "광고비 대시보드", parent: "설계", nav_order: 8 }
 
   - scope: { path: "backend/docs/ops/README.md" }
-    values: { title: "운영·장애", nav_order: 4, has_children: true, permalink: /backend/docs/ops/ }
+    values: { title: "운영·장애", nav_order: 4, has_children: true }
   - scope: { path: "backend/docs/ops/troubleshooting.md" }
     values: { title: "실운영 트러블슈팅", parent: "운영·장애", nav_order: 1 }
   - scope: { path: "backend/docs/ops/scale-out-readiness.md" }
@@ -73,7 +79,7 @@ defaults:
     values: { nav_exclude: true }
 
   - scope: { path: "backend/docs/pitfalls/README.md" }
-    values: { title: "실제로 밟은 함정", nav_order: 5, has_children: true, permalink: /backend/docs/pitfalls/ }
+    values: { title: "실제로 밟은 함정", nav_order: 5, has_children: true }
   - scope: { path: "backend/docs/pitfalls/A-proxy-lazy-loading.md" }
     values: { title: "A. 프록시와 지연 로딩", parent: "실제로 밟은 함정", nav_order: 1 }
   - scope: { path: "backend/docs/pitfalls/B-persistence-context.md" }
@@ -92,10 +98,10 @@ defaults:
     values: { title: "코드 리뷰 체크리스트", parent: "실제로 밟은 함정", nav_order: 8 }
 
   - scope: { path: "backend/code-excerpts/README.md" }
-    values: { title: "코드 발췌", nav_order: 6, permalink: /backend/code-excerpts/ }
+    values: { title: "코드 발췌", nav_order: 6 }
 
   - scope: { path: "agent/README.md" }
-    values: { title: "AI 에이전트 파이프라인", nav_order: 7, has_children: true, permalink: /agent/ }
+    values: { title: "AI 에이전트 파이프라인", nav_order: 7, has_children: true }
   - scope: { path: "agent/docs/agent-pipeline.md" }
     values: { title: "파이프라인 구축기", parent: "AI 에이전트 파이프라인", nav_order: 1 }
   - scope: { path: "agent/docs/agent-qa-hardening.md" }
