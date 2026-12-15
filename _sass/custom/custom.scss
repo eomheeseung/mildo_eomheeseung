@@ -294,3 +294,10 @@ html.is-dark .main-content div.highlighter-rouge:not(.language-mermaid) { backgr
   .next { text-align: right; grid-column: 2; }
 }
 @media (max-width: 40rem) { .doc-next { grid-template-columns: 1fr; .next { grid-column: auto; } } }
+
+// ── 정리 문단 — 연한 파란 박스 ──
+.main-content p.takeaway {
+  background: rgba(0, 113, 227, .06);
+  border-radius: 16px; padding: 1.1rem 1.3rem; margin: 1.4rem 0;
+}
+html.is-dark .main-content p.takeaway { background: rgba(77, 163, 255, .1); }

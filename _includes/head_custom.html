@@ -82,14 +82,17 @@
           '원인': 't-why', '규명': 't-why', '추적': 't-why', '이유': 't-why', '배경': 't-why',
           '해결': 't-fix', '처리': 't-fix', '조치': 't-fix', '결정': 't-fix',
           '검증': 't-check', '결과': 't-check', '실험': 't-check',
-          '교훈': 't-learn', '규칙': 't-learn', '원칙': 't-learn', '핵심': 't-learn'
+          '교훈': 't-learn', '정리': 't-learn', '규칙': 't-learn', '원칙': 't-learn', '핵심': 't-learn'
         };
         main.querySelectorAll('p > strong:first-child').forEach(function (s) {
           if (s.previousSibling && s.previousSibling.nodeType === 3 && s.previousSibling.textContent.trim()) return;
           var k = s.textContent.replace(/[.:]\s*$/, '').trim();
-          if (!KIND[k]) return;
+          var kind = KIND[k] || (/^정리 /.test(k) ? 't-learn' : null);
+          if (!kind) return;
           s.textContent = k;
-          s.classList.add('tag', KIND[k]);
+          s.classList.add('tag', kind);
+          // 정리 문단은 연한 파란 박스로
+          if (kind === 't-learn' && s.parentNode.textContent.trim().length > k.length + 2) s.parentNode.classList.add('takeaway');
           var n = s.nextSibling;
           if (n && n.nodeType === 3) n.textContent = n.textContent.replace(/^\s*[—:.\-]\s*/, ' ');
         });
