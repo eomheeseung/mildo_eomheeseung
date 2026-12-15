@@ -179,10 +179,36 @@ rows   829      <span class="c">← 표 전체</span></code></pre>
       <div class="fade"><dt>프레임워크</dt><dd>Spring Boot 3, JPA / Hibernate</dd></div>
       <div class="fade"><dt>DB</dt><dd>MariaDB (운영), MySQL (개발)</dd></div>
       <div class="fade"><dt>AI</dt><dd>Claude, OpenAI</dd></div>
+      <div class="fade"><dt>앱</dt><dd>React Native · Expo, TypeScript (iOS · Android · 웹)</dd></div>
       <div class="fade"><dt>운영</dt><dd>nginx, Grafana, Prometheus, Loki, Uptime Kuma</dd></div>
+      <div class="fade"><dt>개발 방식</dt><dd>Claude Code 와 함께. 요구 정의·설계 판단·장애 원인 규명·검증과 배포는 직접 했습니다.</dd></div>
     </dl>
   </section>
 
+
+  <section class="app" aria-labelledby="app-title">
+    <p class="kicker fade">프론트엔드 — iOS · Android</p>
+    <h2 id="app-title" class="fade">앱도 직접 만들었다.</h2>
+    <p class="lead fade">React Native · Expo 코드베이스 하나로 iOS·Android 앱과 웹을 만들어 출시했습니다. 서버를 만든 사람이 화면도 만들어서, 응답 하나를 바꿀 때 이미 깔린 앱까지 같이 봤습니다.</p>
+    <ul class="app-grid">
+      <li class="fade">
+        <h3>오배포는 빌드가 막는다</h3>
+        <p>환경 파일 우선순위 때문에 로컬 서버 주소가 릴리즈에 박힐 수 있었습니다. 같은 우선순위로 실제 값을 재현해, 사설망 주소면 빌드 자체를 실패시킵니다.</p>
+      </li>
+      <li class="fade">
+        <h3>다음 화면은 서버가 정한다</h3>
+        <p>여러 단계 가입의 다음 화면을 앱의 화면 쌓임이 아니라 서버의 가입 상태로 정합니다. 앱을 다시 켜거나 기기를 바꿔도 같은 자리로 돌아옵니다.</p>
+      </li>
+      <li class="fade">
+        <h3>푸시 도달률 27%, 고칠 건 계측이었다</h3>
+        <p>안드로이드는 한 번도 묻지 않은 기기도 「거부」로 보고합니다. 신규 설치자가 전부 거부자로 집계되고 있었고, 판정을 한 곳으로 모아 바로잡았습니다.</p>
+      </li>
+    </ul>
+    <p class="links fade">
+      <a class="go go-fill" href="{{ '/frontend/' | relative_url }}">프론트엔드 보기 <i aria-hidden="true">→</i></a>
+      <a class="go" href="{{ '/frontend/docs/troubleshooting.html' | relative_url }}">앱 트러블슈팅 <i aria-hidden="true">→</i></a>
+    </p>
+  </section>
 
   <section class="agent" aria-labelledby="agent-title">
     <div class="agent-text">
