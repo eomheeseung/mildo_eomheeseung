@@ -37,10 +37,27 @@ code { font-family: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; fon
 .btn:hover { background: #0077ed; }
 
 /* 첫 장면 — 글자만 */
-.hero { min-height: calc(92vh - 48px); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 80px 22px; }
+.hero { overflow: hidden; min-height: calc(92vh - 48px); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 80px 22px; }
 .hero h1 { font-size: clamp(48px, 9vw, 96px); font-weight: 700; letter-spacing: -.045em; line-height: 1.05; }
 .hero-sub { margin-top: 24px; font-size: clamp(18px, 2.3vw, 24px); color: var(--sub); line-height: 1.55; }
 .hero-cta { margin-top: 36px; display: flex; gap: 28px; align-items: center; justify-content: center; flex-wrap: wrap; }
+
+/* 폰 — 첫 화면에서는 겹쳐 있다가 스크롤하면 펼쳐진다 (--p: 0 → 1) */
+.phone { border-radius: 38px; border: 9px solid #1d1d1f; background: #1d1d1f; overflow: hidden;
+  box-shadow: 0 30px 70px rgba(0,0,0,.18), 0 0 0 1px rgba(0,0,0,.06); }
+.phone img { border-radius: 29px; width: 100%; }
+.phones { --p: 0; position: relative; width: 100%; max-width: 900px; height: 560px; margin: 70px auto 0; }
+.phones .phone { position: absolute; top: 0; left: 50%; width: 260px; transition: transform .1s linear; }
+.phone-c { z-index: 3; transform: translateX(-50%); }
+.phone-l { z-index: 2; transform: translateX(calc(-50% - 60px - 170px * var(--p))) translateY(40px) rotate(calc(-6deg * (1 - var(--p)))) scale(.92); }
+.phone-r { z-index: 2; transform: translateX(calc(-50% + 60px + 170px * var(--p))) translateY(40px) rotate(calc(6deg * (1 - var(--p)))) scale(.92); }
+
+/* 앱 화면 + 서버 이야기 */
+.app-split { margin: 60px auto 30px; display: grid; grid-template-columns: 300px 1fr; gap: 70px; align-items: center; text-align: left; }
+.phone-solo { width: 300px; }
+.app-text h3 { font-size: clamp(26px, 3.4vw, 38px); font-weight: 700; letter-spacing: -.035em; line-height: 1.25; }
+.app-text p { margin-top: 18px; font-size: 18px; color: #424245; line-height: 1.7; max-width: 520px; }
+.links.left { justify-content: flex-start; margin-top: 26px; }
 
 /* 장애 따라가기 */
 .story { background: var(--bg2); padding: 130px 22px 110px; }
@@ -155,6 +172,12 @@ code { font-family: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; fon
 .js .rise.in { transform: none; opacity: 1; }
 
 @media (max-width: 860px) {
+  .phones { height: 430px; }
+  .phones .phone { width: 190px; }
+  .phone-l { transform: translateX(calc(-50% - 40px - 90px * var(--p))) translateY(30px) rotate(calc(-6deg * (1 - var(--p)))) scale(.9); }
+  .phone-r { transform: translateX(calc(-50% + 40px + 90px * var(--p))) translateY(30px) rotate(calc(6deg * (1 - var(--p)))) scale(.9); }
+  .app-split { grid-template-columns: 1fr; gap: 40px; justify-items: center; }
+  .phone-solo { width: 240px; }
   .facts-list { grid-template-columns: repeat(2, 1fr); }
   .decide-grid, .agent-shots { grid-template-columns: 1fr; }
 }
@@ -167,4 +190,5 @@ code { font-family: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; fon
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .js .fade, .js .rise, .js .step, .js .stage .panel { opacity: 1; transform: none; transition: none; }
+  .phones { --p: 1 !important; }
 }

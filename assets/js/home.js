@@ -21,6 +21,23 @@
     });
   }
 
+  // 첫 화면 폰 — 스크롤한 만큼 펼친다
+  var phones = document.getElementById('phones');
+  if (phones) {
+    if (reduce) phones.style.setProperty('--p', 1);
+    else {
+      var ticking = false;
+      var spread = function () {
+        var r = phones.getBoundingClientRect(), vh = window.innerHeight;
+        var p = Math.min(1, Math.max(0, (vh - r.top) / (vh * 0.9) - 0.25));
+        phones.style.setProperty('--p', p.toFixed(3));
+        ticking = false;
+      };
+      window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(spread); } }, { passive: true });
+      spread();
+    }
+  }
+
   // 장애 따라가기 — 각 단계의 그림을 오른쪽 무대로 옮겨 붙이고, 화면 가운데 온 단계만 켠다
   var stage = document.querySelector('.stage');
   var steps = document.querySelectorAll('.step');

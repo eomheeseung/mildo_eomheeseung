@@ -35,6 +35,11 @@
       <a class="go go-fill" href="{{ '/backend/' | relative_url }}">문서 보기 <i aria-hidden="true">→</i></a>
       <a class="go" href="{{ '/backend/docs/ops/troubleshooting.html' | relative_url }}">장애 기록 36건 <i aria-hidden="true">→</i></a>
     </p>
+    <div class="phones" id="phones">
+      <figure class="phone phone-l"><img src="{{ '/assets/img/app/home.webp' | relative_url }}" alt="앱 홈 — 내 페르소나 카드" width="540" height="922"></figure>
+      <figure class="phone phone-c"><img src="{{ '/assets/img/app/report.webp' | relative_url }}" alt="AI 페르소나 리포트 화면" width="540" height="1080"></figure>
+      <figure class="phone phone-r"><img src="{{ '/assets/img/app/balance.webp' | relative_url }}" alt="밸런스 게임 결과 화면" width="540" height="1080"></figure>
+    </div>
   </section>
 
   <section class="facts" aria-label="숫자로 보기">
@@ -122,6 +127,17 @@ rows   829      <span class="c">← 표 전체</span></code></pre>
   <section class="decide" aria-labelledby="decide-title">
     <p class="kicker fade">설계</p>
     <h2 id="decide-title" class="fade">결정마다 이유를 남겼다.</h2>
+    <div class="app-split">
+      <figure class="phone phone-solo rise"><img src="{{ '/assets/img/app/mission.webp' | relative_url }}" alt="데일리 미션 — 연속 출석체크와 베리 보상" width="540" height="1080" loading="lazy"></figure>
+      <div class="app-text">
+        <h3 class="fade">앱에서는 버튼 하나.<br>서버에서는 같은 지갑 행 하나.</h3>
+        <p class="fade">출석 체크를 누르는 순간 출석 보상과 이벤트 보상이 같은 회원의 베리 계정을 동시에 고칩니다. 화면에는 아무 일도 없어 보이는데, 락이 없으면 한쪽 지급이 조용히 사라집니다.</p>
+        <p class="links left fade">
+          <a class="go" href="{{ '/backend/docs/ops/troubleshooting.html' | relative_url }}">트러블슈팅 9 <i aria-hidden="true">→</i></a>
+          <a class="go" href="{{ '/backend/docs/design/berry-ledger.html' | relative_url }}">베리 원장 설계 <i aria-hidden="true">→</i></a>
+        </p>
+      </div>
+    </div>
     <ul class="decide-grid">
       <li class="fade">
         <h3>낙관적 락에서 비관적 락으로</h3>
