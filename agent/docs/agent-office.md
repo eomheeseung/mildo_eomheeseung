@@ -181,6 +181,7 @@ function pickIdle(c){
 
 PromQL 16개, LogQL 4개, Kuma 1개, 최근 ERROR 로그 조회 1개를 **스레드 12개로 동시에** 던지고 결과를 30초 캐시한다. 화면 여러 개가 열려 있어도 모니터링 서버에는 30초에 한 묶음만 간다.
 
+<!-- {% raw %} -->
 ```python
 _APP, _REQ, _NODE = 'job="mildo-spring"', 'job="mildo-spring",uri!~"/actuator.*"', 'instance="mildo-prod"'
 SRV_Q = {
@@ -200,6 +201,7 @@ LOKI_Q = {
     "ngx5xx1h":   'sum(count_over_time({job="nginx-access"} |~ "\\" 5[0-9][0-9] " [1h]))',
 }
 ```
+<!-- {% endraw %} -->
 
 - **관리용 요청은 뺀다**(`uri!~"/actuator.*"`). 지표 수집·헬스체크 요청까지 세면 사람이 없는 시간에도 요청이 있는 것처럼 보이고, 빠른 요청이 섞여 p95 가 실제보다 낮아진다.
 - **Loki 결과가 비면 0, Prometheus 결과가 비면 `null`** 로 구분한다. 로그가 없다는 것은 「오류 0건」이지만, 지표가 없다는 것은 「수집이 끊겼다」다. 둘을 같은 0으로 두면 수집이 죽었을 때 초록불이 켜진다. 모든 지표가 `null` 이면 응답의 `reachable: false` 로 「모니터링 서버에 닿지 않음」을 따로 표시한다.
