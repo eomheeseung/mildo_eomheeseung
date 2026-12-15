@@ -9,7 +9,7 @@ plugins:
   - jekyll-readme-index
   - jekyll-optional-front-matter
 
-color_scheme: light
+color_scheme: mildo
 search_enabled: true
 heading_anchors: true
 back_to_top: true
@@ -32,7 +32,7 @@ defaults:
     values: { layout: default }
 
   - scope: { path: "README.md" }
-    values: { title: "홈", nav_order: 1 }
+    values: { title: "저장소 소개", nav_exclude: true, search_exclude: true }
   - scope: { path: "backend/README.md" }
     values: { title: "백엔드 소개", nav_order: 2 }
 

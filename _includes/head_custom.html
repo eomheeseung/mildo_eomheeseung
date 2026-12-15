@@ -1,0 +1,31 @@
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  /* 다크 모드일 때 위쪽 띠도 어둡게 */
+  html.is-dark .main-header { background-color: rgba(29, 29, 31, 0.72) !important; }
+</style>
+<script>
+  // 밝게/어둡게 — 고른 것을 기억해 다음에도 그대로
+  (function () {
+    var KEY = 'mildo-theme';
+    function apply(t) {
+      if (window.jtd && jtd.setTheme) jtd.setTheme(t === 'dark' ? 'dark' : 'default');
+      document.documentElement.classList.toggle('is-dark', t === 'dark');
+      var b = document.querySelector('.theme-toggle');
+      if (b) b.textContent = t === 'dark' ? '☀' : '☾';
+    }
+    document.addEventListener('DOMContentLoaded', function () {
+      var b = document.createElement('button');
+      b.className = 'theme-toggle';
+      b.setAttribute('aria-label', '밝게/어둡게 바꾸기');
+      document.body.appendChild(b);
+      var t = localStorage.getItem(KEY) || 'light';
+      apply(t);
+      b.addEventListener('click', function () {
+        t = t === 'dark' ? 'light' : 'dark';
+        localStorage.setItem(KEY, t);
+        apply(t);
+      });
+    });
+  })();
+</script>

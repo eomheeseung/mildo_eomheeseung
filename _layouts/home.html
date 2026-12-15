@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ site.title }} — 백엔드 기술 문서</title>
+  <meta name="description" content="{{ site.description }}">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="{{ '/assets/css/home.css' | relative_url }}">
+</head>
+<body>
+
+<nav class="gnav">
+  <div class="gnav-inner">
+    <a class="gnav-logo" href="{{ '/' | relative_url }}">mildo</a>
+    <div class="gnav-links">
+      <a href="{{ '/backend/docs/design/' | relative_url }}">설계</a>
+      <a href="{{ '/backend/docs/ops/' | relative_url }}">운영·장애</a>
+      <a href="{{ '/backend/docs/pitfalls/' | relative_url }}">함정</a>
+      <a href="{{ '/agent/' | relative_url }}">에이전트</a>
+      <a href="https://github.com/eomheeseung/mildo_eomheeseung" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <p class="eyebrow reveal">Backend Engineering · Technical Docs</p>
+  <h1 class="hero-title reveal">실서비스 백엔드를,<br><span class="grad">처음부터 끝까지.</span></h1>
+  <p class="hero-sub reveal">AI 페르소나 기반 소개팅·매칭 서비스 mildo.<br>백엔드를 혼자 0→1 로 설계·구현·운영하며 내린 판단과 장애 기록입니다.</p>
+  <div class="hero-cta reveal">
+    <a class="btn-primary" href="{{ '/backend/' | relative_url }}">문서 둘러보기</a>
+    <a class="btn-link" href="{{ '/backend/docs/ops/troubleshooting.html' | relative_url }}">장애 기록 보기 ›</a>
+  </div>
+
+  <div class="terminal reveal" aria-label="장애 기록 예시">
+    <div class="term-bar"><i></i><i></i><i></i><span>incident.log</span></div>
+    <pre class="term-body" id="term"></pre>
+  </div>
+</header>
+
+<section class="stats">
+  <div class="stat reveal"><b data-count="36">0</b><span>건의 장애 기록</span></div>
+  <div class="stat reveal"><b data-count="27">0</b><span>개 함정 항목 (A~G)</span></div>
+  <div class="stat reveal"><b data-count="2143">0</b><span>명 가입 (~2026.11)</span></div>
+  <div class="stat reveal"><b data-count="1">0</b><span>명이 백엔드 전부</span></div>
+</section>
+
+<section class="tiles">
+  <h2 class="section-title reveal">무엇을 왜 골랐고,<br>어디서 깨졌나.</h2>
+  <div class="tile-grid">
+    <a class="tile tile-light reveal" href="{{ '/backend/docs/design/' | relative_url }}">
+      <p class="tile-label">설계</p>
+      <h3>결정에는 이유를.</h3>
+      <p>비관적 락, 트랜잭션 경계, 재화 원장, ERD 와 시퀀스. 문서 8편.</p>
+      <span class="more">더 보기 ›</span>
+    </a>
+    <a class="tile tile-dark reveal" href="{{ '/backend/docs/ops/' | relative_url }}">
+      <p class="tile-label">운영·장애</p>
+      <h3>증상에서 원인까지.</h3>
+      <p>로그와 DB 로 규명한 36건, 모니터링을 직접 세운 기록.</p>
+      <span class="more">더 보기 ›</span>
+    </a>
+    <a class="tile tile-dark reveal" href="{{ '/backend/docs/pitfalls/' | relative_url }}">
+      <p class="tile-label">실제로 밟은 함정</p>
+      <h3>단건으로는 다 정상이었다.</h3>
+      <p>프록시, 영속성 컨텍스트, 트랜잭션, 동시성, 스키마, 호환성, 판단.</p>
+      <span class="more">더 보기 ›</span>
+    </a>
+    <a class="tile tile-light reveal" href="{{ '/agent/' | relative_url }}">
+      <p class="tile-label">AI 에이전트 파이프라인</p>
+      <h3>이슈에서 PR 까지.</h3>
+      <p>구현 → 검증 → 사람 승인. 금지는 프롬프트가 아니라 권한으로.</p>
+      <span class="more">더 보기 ›</span>
+    </a>
+  </div>
+</section>
+
+<section class="stack">
+  <p class="eyebrow light reveal">Stack</p>
+  <h2 class="stack-title reveal">Java 21 · Spring Boot 3 · JPA<br>MariaDB · Claude · OpenAI<br><span class="dim">Grafana · Loki · Prometheus</span></h2>
+  <p class="stack-sub reveal">가상 스레드로 외부 I/O 를 기다리고, 공급사별 세마포어로 동시 호출을 막고,<br>운영 서버 밖에서 서버를 지켜봅니다.</p>
+  <a class="btn-link light reveal" href="{{ '/backend/docs/design/architecture.html' | relative_url }}">아키텍처 보기 ›</a>
+</section>
+
+<section class="picks">
+  <h2 class="section-title reveal">먼저 읽어 볼 곳.</h2>
+  <div class="pick-list">
+    <a class="pick reveal" href="{{ '/backend/docs/design/engineering-decisions.html' | relative_url }}"><span>01</span><div><h4>설계 판단</h4><p>상황마다 무엇을 왜 골랐나</p></div><em>›</em></a>
+    <a class="pick reveal" href="{{ '/backend/docs/ops/troubleshooting.html' | relative_url }}"><span>02</span><div><h4>실운영 트러블슈팅</h4><p>동시 지급 하나가 조용히 사라지던 문제부터</p></div><em>›</em></a>
+    <a class="pick reveal" href="{{ '/backend/docs/design/db-concurrency-and-index.html' | relative_url }}"><span>03</span><div><h4>DB 동시성과 인덱스</h4><p>개념, 밀도에 적용한 것, 남은 문제</p></div><em>›</em></a>
+    <a class="pick reveal" href="{{ '/backend/docs/pitfalls/review-checklist.html' | relative_url }}"><span>04</span><div><h4>코드 리뷰 체크리스트</h4><p>밟은 함정을 다시 밟지 않게</p></div><em>›</em></a>
+  </div>
+</section>
+
+<footer class="foot">
+  <p>이 사이트는 <a href="https://github.com/eomheeseung/mildo_eomheeseung" target="_blank" rel="noopener">GitHub 저장소</a>의 문서로 만들어집니다.</p>
+</footer>
+
+<script src="{{ '/assets/js/home.js' | relative_url }}"></script>
+</body>
+</html>
