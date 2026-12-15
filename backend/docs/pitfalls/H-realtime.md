@@ -6,7 +6,7 @@
 
 | | 항목 | 한 줄 |
 |---|---|---|
-| H-1 | 하트비트는 설정만으로 켜지지 않는다 | 스케줄러가 없으면 Spring 이 조용히 끈다. 화면은 멀쩡한데 메시지만 안 온다 |
+| H-1 | 하트비트는 설정만으로 켜지지 않는다 | 아무것도 안 넣으면 Spring 은 조용히 「안 한다」고 답한다. 화면은 멀쩡한데 메시지만 안 온다 |
 | H-2 | 연결 요청에는 토큰을 실을 수 없다 | 누구인지는 `CONNECT` 에서 한 번, 어느 방에 들어가는지는 프레임마다 |
 | H-3 | SSE 도 같은 벽에 부딪혔다 | `EventSource` 는 헤더를 못 보내고, 비동기 응답은 보안 필터를 두 번 지난다 |
 | H-4 | 이미 그린 말풍선 | 앱이 먼저 그리면 실패를 꼭 알려야 하고, 저장된 뒤의 실패는 알리면 안 된다 |
@@ -42,7 +42,7 @@ CONNECT    heart-beat:10000,10000     ← 앱: 나는 10초마다 보낼 수 있
 CONNECTED  heart-beat:10000,10000     ← 서버: 좋다 (이게 0,0 이면 「안 한다」)
 ```
 
-### 원인 — 스케줄러가 없으면 Spring 은 0,0 으로 답한다
+### 원인 — 아무것도 안 넣으면 Spring 은 0,0 으로 답한다
 
 원래 설정은 이랬습니다.
 
@@ -50,7 +50,16 @@ CONNECTED  heart-beat:10000,10000     ← 서버: 좋다 (이게 0,0 이면 「�
 config.enableSimpleBroker("/queue", "/topic");
 ```
 
-하트비트는 「10초마다 보내기」라 **시간을 재는 스케줄러**가 있어야 합니다. 메모리 브로커에 스케줄러를 붙이지 않으면 Spring 은 하트비트를 지원하지 않는 것으로 보고, 앱이 `10000,10000` 을 요청해도 `CONNECTED` 에 `0,0` 으로 답합니다. 오류도 경고도 없습니다.
+하트비트는 「10초마다 보내기」라 **시간을 재는 스케줄러**가 있어야 합니다. 메모리 브로커의 동작을 Spring 코드(`SimpleBrokerMessageHandler`)로 확인하면 이렇습니다.
+
+| 하트비트 값 | 스케줄러 | 결과 |
+|---|---|---|
+| 안 넣음 | 안 붙임 | 값이 비어 있어 `CONNECTED` 에 **`0,0`** — 오류도 경고도 없다 ← **원래 상태** |
+| 안 넣음 | 붙임 | Spring 이 기본값 `10000,10000` 을 채워 켠다 |
+| 넣음 | 안 붙임 | 기동 실패 — `Heartbeat values configured but no TaskScheduler provided` |
+| 넣음 | 붙임 | 넣은 값으로 켜진다 ← **고친 뒤** |
+
+즉 하트비트의 기본값은 **스케줄러를 붙일 때만** 채워집니다. 아무것도 넣지 않은 설정은 앱이 `10000,10000` 을 요청해도 조용히 「안 한다」로 답합니다.
 
 그 결과:
 1. 조용한 방은 300초 뒤 nginx 가 연결을 닫는다. 앱은 닫힌 줄 모르면 재연결을 안 한다 → **화면은 멀쩡한데 메시지만 안 온다.**
@@ -73,7 +82,7 @@ public TaskScheduler webSocketHeartbeatScheduler() {
 
 config.enableSimpleBroker("/queue", "/topic")
       .setHeartbeatValue(new long[]{HEARTBEAT_MS, HEARTBEAT_MS})
-      .setTaskScheduler(webSocketHeartbeatScheduler());   // 이게 없으면 위 줄이 무시된다
+      .setTaskScheduler(webSocketHeartbeatScheduler());   // 값만 넣고 이게 없으면 기동이 실패한다
 ```
 
 - **10초를 고른 이유:** 20초 침묵이면 죽은 것으로 봅니다. 더 짧게 할 이유가 없고, 길게 잡을수록 nginx 300초 한도와의 여유가 줄어듭니다.
