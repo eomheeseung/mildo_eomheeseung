@@ -12,7 +12,7 @@
       if (window.jtd && jtd.setTheme) jtd.setTheme(t === 'dark' ? 'dark' : 'default');
       document.documentElement.classList.toggle('is-dark', t === 'dark');
       var b = document.querySelector('.theme-toggle');
-      if (b) b.textContent = t === 'dark' ? '☀' : '☾';
+      if (b) b.textContent = t === 'dark' ? '밝게' : '어둡게';
     }
     document.addEventListener('DOMContentLoaded', function () {
       var b = document.createElement('button');

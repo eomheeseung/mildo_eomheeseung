@@ -109,13 +109,13 @@ body {
 
 .theme-toggle {
   position: fixed; right: 20px; bottom: 20px; z-index: 100;
-  width: 44px; height: 44px; border-radius: 50%;
+  height: 36px; padding: 0 16px; border-radius: 980px;
   border: 1px solid $border-color;
   background: $body-background-color; color: $body-heading-color;
-  font-size: 18px; cursor: pointer;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+  font-size: 13px; font-weight: 600; cursor: pointer;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
   transition: transform 0.2s;
-  &:hover { transform: scale(1.08); }
+  &:hover { transform: scale(1.04); }
 }
 
 @keyframes jtd-rise {
