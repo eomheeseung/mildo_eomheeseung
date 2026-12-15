@@ -273,6 +273,7 @@ Google Ads·TikTok 광고비를 매일 당겨와 베리 매출과 합쳐 **ROAS�
 - [`docs/design/flows.md`](./docs/design/flows.md) — 주요 플로우(결제·가입 시퀀스)
 - [`docs/design/berry-ledger.md`](./docs/design/berry-ledger.md) — 베리 원장 설계 상세
 - [`docs/design/ad-spend.md`](./docs/design/ad-spend.md) — 광고비 연동 설계
+- [`docs/design/realtime-websocket.md`](./docs/design/realtime-websocket.md) — **실시간 연결 WebSocket·STOMP** (SSE 와 나눈 기준, TCP → WebSocket → STOMP 층, `/topic`·`/user/queue` 주소, `CONNECT` 때 JWT·방 권한은 매 프레임, 커밋 뒤 전송, 하트비트와 nginx 5분, 서버 N대에서 메모리 브로커가 깨지는 곳)
 
 **실제로 밟은 함정** — `docs/pitfalls/`
 - [`docs/pitfalls/`](./docs/pitfalls/README.md) — 문법이 아니라 **여러 정상 동작이 겹칠 때** 깨진 것들을 장별로. A 프록시와 지연 로딩 · B 쓰기 시점과 영속성 컨텍스트 · C 트랜잭션 경계(자기호출·ThreadLocal·커밋 순서·`REQUIRES_NEW` 와 바깥 잠금·`@Scheduled`·`@Async` 실행기·외부 호출 타임아웃) · D 동시성(락·멱등·없는 행의 갭 락·운영 데드락) · E 스키마 · F 호환성 · G 판단(지표 오염·부분 증거·설정의 영향 범위)
