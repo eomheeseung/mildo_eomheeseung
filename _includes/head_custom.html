@@ -4,6 +4,7 @@
   /* 다크 모드일 때 위쪽 띠도 어둡게 */
   html.is-dark .main-header { background-color: rgba(29, 29, 31, 0.72) !important; }
 </style>
+{%- if page.url == '/backend/' -%}<script>document.documentElement.classList.add('pg-intro');</script>{%- endif %}
 <script>
   // 밝게/어둡게 — 고른 것을 기억해 다음에도 그대로
   (function () {
@@ -125,6 +126,43 @@
             h.appendChild(sub);
           }
         });
+
+        // 백엔드 소개 페이지만: 지표 숫자 띠, 운영 범위 카드
+        if (document.documentElement.classList.contains('pg-intro')) {
+          var h2s = Array.prototype.slice.call(main.querySelectorAll('h2'));
+          var after = function (h, sel) {
+            for (var el = h && h.nextElementSibling; el && el.tagName !== 'H2'; el = el.nextElementSibling) if (el.matches(sel)) return el;
+            return null;
+          };
+          var hm = h2s.filter(function (h) { return h.textContent.indexOf('실운영 지표') >= 0; })[0];
+          var tw = after(hm, '.table-wrapper');
+          if (tw) {
+            var heads = tw.querySelectorAll('thead th');
+            var when = heads.length ? heads[heads.length - 1].textContent.trim() : '';
+            var cells = '';
+            tw.querySelectorAll('tbody tr').forEach(function (tr) {
+              var tds = tr.querySelectorAll('td');
+              var last = tds[tds.length - 1], big = last && last.querySelector('strong');
+              if (!big) return;
+              cells += '<div><dt>' + tds[0].textContent.trim() + '</dt><dd>' + big.textContent.trim() + '</dd></div>';
+            });
+            if (cells) {
+              var band = document.createElement('div');
+              band.className = 'stat-band';
+              band.innerHTML = '<dl>' + cells + '</dl>' + (when ? '<p>' + when + '</p>' : '');
+              tw.parentNode.insertBefore(band, tw);
+            }
+          }
+          var hs2 = h2s.filter(function (h) { return h.textContent.indexOf('운영 범위') >= 0; })[0];
+          var ul = after(hs2, 'ul');
+          if (ul) {
+            ul.classList.add('scope-cards');
+            ul.querySelectorAll(':scope > li > strong:first-child').forEach(function (st) {
+              var n = st.nextSibling;
+              if (n && n.nodeType === 3) n.textContent = n.textContent.replace(/^\s*—\s*/, '');
+            });
+          }
+        }
 
         // 문서 끝 「이어서 읽기」 — 왼쪽 목차 순서로 이전·다음 문서
         var navLinks = [], seen = {};
