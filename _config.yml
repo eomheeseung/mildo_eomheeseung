@@ -4,7 +4,7 @@ title: eomheeseung
 description: 백엔드 설계와 운영 기록 — 소개팅·매칭 실서비스 mildo 의 백엔드
 lang: ko_KR
 share_title: "엄희승 — 백엔드 포트폴리오 | 실서비스 mildo 개발·운영"
-share_description: "가입 2,143명 실서비스를 0→1로 구현·배포·운영하며 남긴 설계 판단, 장애 기록, 기술 노트 42개"
+share_description: "가입 2,143명 실서비스를 0→1로 구현·배포·운영하며 남긴 설계 판단, 장애 기록, 기술 노트 41개"
 remote_theme: just-the-docs/just-the-docs@v0.10.1
 plugins:
   - jekyll-remote-theme
@@ -59,7 +59,7 @@ defaults:
   - scope: { path: "backend/docs/design/ad-spend.md" }
     values: { title: "광고비 대시보드", parent: "설계", nav_order: 8 }
   - scope: { path: "backend/docs/design/realtime-websocket.md" }
-    values: { title: "실시간 채팅·알림 (WebSocket·SSE)", parent: "설계", nav_order: 9 }
+    values: { title: "실시간 채팅 (WebSocket·STOMP)", parent: "설계", nav_order: 9 }
 
   - scope: { path: "backend/docs/ops/README.md" }
     values: { title: "운영·장애", nav_order: 4, has_children: true }

@@ -73,7 +73,7 @@ DB 스키마 설계, 결제/재화 시스템, 본인인증·회원가입 게이�
 | **비동기·가상 스레드** | 긴 AI 요청을 `202 + 상태 조회`로, 가상 스레드에서 사라진 동시 실행 상한을 세마포어로, 응답 대기 초과는 재시도 안 함, 외부 대기 시간 상한, `@Scheduled` 기본값이 한 줄이라 25개 작업이 스레드 하나에 줄 선 함정(가상 vs 플랫폼 스레드, 병렬로 바꿀 때 확인할 것), 같은 원인인데 `@Async` 는 답이 가상 스레드인 이유 | 결정 §1·§21·§34·§39, 장애 §21·§29, 노트 C-7·C-8 |
 | **성능·캐시** | 홈 응답 1.43초의 원인(버퍼 풀에서 밀려나는 후보 전원 조회) → 보는 사람과 무관한 것만 60초 공용 묶음, 그 묶음의 만료 순간을 사용자가 떠안던 5~50초 멈춤을 스케줄러 미리 교체로, 카드 한 줄 때문에 후보 전원을 세던 5초 멈춤, 옵티마이저 비용 오판 분석 | 결정 §36, 장애 §28, [공용 DB 쿼리 분석](./docs/ops/shared-db-neighbor-query.md) |
 | **결제·재화** | 스토어 영수증 서버 확인(가격은 서버 목록), 스토어 거래 번호 유니크로 이중 적립 차단, 확인은 트랜잭션 밖·적립만 짧게, 유료·무료·만료 묶음으로 나눈 원장, 환불 회수의 단일 경로와 빚(음수) 정책, 멱등이 지키지 못하는 로그·알림 | [베리 원장](./docs/design/berry-ledger.md), 노트 I |
-| **실시간 채팅·알림** | WebSocket+STOMP(채팅)·SSE(알림), 스케줄러가 없어 조용히 꺼져 있던 하트비트, `CONNECT` 인증과 프레임마다 방 권한, `EventSource` 헤더 제약·비동기 디스패치 재진입, 앱이 먼저 그린 말풍선의 실패 알림, 커밋 뒤 전송, 메모리 브로커의 서버 한 대 전제 | [실시간 채팅·알림](./docs/design/realtime-websocket.md), 노트 H |
+| **실시간 채팅·알림** | WebSocket+STOMP(채팅), 스케줄러가 없어 조용히 꺼져 있던 하트비트, `CONNECT` 인증과 프레임마다 방 권한, 앱이 먼저 그린 말풍선의 실패 알림, 커밋 뒤 전송, 메모리 브로커의 서버 한 대 전제 | [실시간 채팅](./docs/design/realtime-websocket.md), 노트 H |
 | **확장(스케일 아웃)** | 서버가 N대가 되면 깨지는 곳 전수 점검 — 스케줄러 중복 실행, 메모리 상태, 실시간 연결, 로컬 파일. DB 제약으로 막아 둔 곳은 그대로 안전 | [서버가 N대가 되면](./docs/ops/scale-out-readiness.md) |
 | **데이터 설계** | 매번 세지 않고 상태로 저장(연속 출석), 바뀌는 값은 자리표시로 저장하고 보여 줄 때 채움, 대조값(HMAC)·표시값 분리 | 결정 §13·§22·§32, 장애 §14 |
 | **안전한 변경** | 테스트 없는 코드는 특성화 테스트부터, 앱과의 약속을 건드리면 앱이 실제로 보내는 값을 테스트에, 옛 앱 호환(필드는 추가만, 새 동작은 새 API·옵트인), 같은 테스트로 Java·코틀린 두 구현 검증 | 결정 §17·§31·§37·§38 |
@@ -91,7 +91,7 @@ DB 스키마 설계, 결제/재화 시스템, 본인인증·회원가입 게이�
 | 결제 | Apple StoreKit2 (JWS 오프라인 검증), Google Play Developer API |
 | 본인인증 | NICE 표준창 (CI/DI) |
 | 광고/추적 | Google Ads API, TikTok Marketing API, AppsFlyer S2S |
-| 알림 | FCM, Web Push(VAPID), SSE |
+| 알림 | FCM 푸시 (앱이 켜져 있으면 15초 알림 조회) |
 | 실시간 | WebSocket (STOMP) — 1:1 채팅 · 공개 채팅 |
 | Infra | 단일 서버 배포(자체 스크립트), Docker(로컬 DB) |
 | 관측 | Grafana · Loki · Prometheus(Micrometer) · Uptime Kuma, 수집기 Grafana Alloy, 사설망 Tailscale |
@@ -275,7 +275,7 @@ Google Ads·TikTok 광고비를 매일 당겨와 베리 매출과 합쳐 **ROAS�
 - [`docs/design/flows.md`](./docs/design/flows.md) — 주요 플로우(결제·가입 시퀀스)
 - [`docs/design/berry-ledger.md`](./docs/design/berry-ledger.md) — 베리 원장 설계 상세
 - [`docs/design/ad-spend.md`](./docs/design/ad-spend.md) — 광고비 연동 설계
-- [`docs/design/realtime-websocket.md`](./docs/design/realtime-websocket.md) — **실시간 채팅·알림 WebSocket·STOMP·SSE** (SSE 와 나눈 기준, TCP → WebSocket → STOMP 층, `/topic`·`/user/queue` 주소, `CONNECT` 때 JWT·방 권한은 매 프레임, 커밋 뒤 전송, 하트비트와 nginx 5분, 서버 N대에서 메모리 브로커가 깨지는 곳)
+- [`docs/design/realtime-websocket.md`](./docs/design/realtime-websocket.md) — **실시간 채팅 WebSocket·STOMP** (WebSocket 을 고른 기준, TCP → WebSocket → STOMP 층·프레임, `/topic`·`/user/queue` 주소, `CONNECT` 때 JWT·방 권한은 매 프레임, 커밋 뒤 전송, 양방향 하트비트, 서버 N대에서 메모리 브로커가 깨지는 곳)
 
 **기술 노트** — `docs/pitfalls/`
 - [`docs/pitfalls/`](./docs/pitfalls/README.md) — 문법이 아니라 **여러 정상 동작이 겹칠 때** 깨진 것들을 장별로. A 프록시와 지연 로딩 · B 쓰기 시점과 영속성 컨텍스트 · C 트랜잭션 경계(자기호출·ThreadLocal·커밋 순서·`REQUIRES_NEW` 와 바깥 잠금·`@Scheduled`·`@Async` 실행기·외부 호출 타임아웃) · D 동시성(락·멱등·없는 행의 갭 락·운영 데드락) · E 스키마 · F 호환성 · G 판단(지표 오염·부분 증거·설정의 영향 범위)
@@ -283,7 +283,7 @@ Google Ads·TikTok 광고비를 매일 당겨와 베리 매출과 합쳐 **ROAS�
 
 **운영·인프라** — `docs/ops/`
 - [`docs/ops/troubleshooting.md`](./docs/ops/troubleshooting.md) — 실운영 트러블슈팅 36건
-- [`docs/ops/scale-out-readiness.md`](./docs/ops/scale-out-readiness.md) — **서버가 N대가 되면** (한 대라서 공짜로 얻던 것 — 실행 한 번·메모리 하나·디스크와 연결 하나 — 을 범주별로 전수 점검. DB 제약으로 막아 둔 곳은 N대에서도 안전, 「읽고 → 하고 → 표시」 스케줄러는 먼저 차지하는 방식으로, 틀려도 되는 캐시와 틀리면 안 되는 한도·상태를 나눔, 채팅 브로커 중계·SSE pub/sub·오브젝트 스토리지, 늘리는 날의 순서)
+- [`docs/ops/scale-out-readiness.md`](./docs/ops/scale-out-readiness.md) — **서버가 N대가 되면** (한 대라서 공짜로 얻던 것 — 실행 한 번·메모리 하나·디스크와 연결 하나 — 을 범주별로 전수 점검. DB 제약으로 막아 둔 곳은 N대에서도 안전, 「읽고 → 하고 → 표시」 스케줄러는 먼저 차지하는 방식으로, 틀려도 되는 캐시와 틀리면 안 되는 한도·상태를 나눔, 채팅 브로커 중계·오브젝트 스토리지, 늘리는 날의 순서)
 - [`docs/ops/monitoring-infra.md`](./docs/ops/monitoring-infra.md) — **운영 모니터링 구축기** (사무실 PC 한 대 + Tailscale 사설망 + Grafana·Loki·Prometheus·Uptime Kuma, 수집기 push 구조, Spring 지표를 관리 포트로 분리, 밟은 함정 13가지, 스크린샷 포함)
 - [`docs/ops/shared-db-neighbor-query.md`](./docs/ops/shared-db-neighbor-query.md) — **공용 DB 이웃 서비스의 DELETE 분석** (우리 서비스 코드가 아닌 이웃 서비스 배치가 백업 잠금을 거쳐 공용 DB 쓰기를 멈춘 사례. 범위 조건 + LIMIT 에서 옵티마이저가 엉뚱한 인덱스를 고른 원리, 복합 인덱스를 `=` 로 타게 바꾼 수정안, 운영·로컬 재현 전후 측정)
 - [`docs/ops/rds-bluegreen-upgrade.md`](./docs/ops/rds-bluegreen-upgrade.md) — **AWS RDS MySQL 8.0 → 8.4 블루/그린 업그레이드** (사내 다른 프로젝트. EOL 확장 지원 자동 과금을 사용량 유형으로 찾아낸 경위, 인플레이스·블루/그린·이관 비교, 인증 플러그인·`lower_case_table_names` 사전 검증, 전환 전 그린 실계정 접속 확인, 다운타임 약 1분·앱 무변경, 스크린샷 포함)
