@@ -210,11 +210,6 @@ body {
 }
 @media (max-width: 50rem) { .doc-hero { padding: 1.6rem 1.4rem; border-radius: 18px; } }
 
-// ── 스크롤하면 올라오며 나타남 (JS 가 화면 밖 블록에만 붙임) ──
-.rv { opacity: 0; transform: translateY(22px); transition: opacity .7s cubic-bezier(.22, 1, .36, 1), transform .7s cubic-bezier(.22, 1, .36, 1); }
-.rv.in { opacity: 1; transform: none; }
-@media (prefers-reduced-motion: reduce) { .rv { opacity: 1; transform: none; transition: none; } }
-
 // ── 증상·원인·해결 같은 머리말 → 색 꼬리표 ──
 .main-content strong.tag {
   display: inline-block; vertical-align: 0.08em;

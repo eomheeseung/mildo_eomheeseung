@@ -150,17 +150,6 @@
           }
         }
 
-        // 화면 밖 블록은 스크롤해 들어올 때 올라오며 나타남
-        if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-          var vh = window.innerHeight;
-          var io = new IntersectionObserver(function (es) {
-            es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
-          }, { rootMargin: '0px 0px -8% 0px' });
-          Array.prototype.forEach.call(main.children, function (el) {
-            if (el.classList.contains('doc-hero')) return;
-            if (el.getBoundingClientRect().top > vh) { el.classList.add('rv'); io.observe(el); }
-          });
-        }
       }
 
       var b = document.createElement('button');
