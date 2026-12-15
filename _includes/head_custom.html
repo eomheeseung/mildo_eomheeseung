@@ -52,6 +52,61 @@
         }
       }
 
+      var main = document.querySelector('.main-content main');
+      if (main) {
+        // 맨 위 제목 구역: 상위 묶음 + 제목 + 짧은 첫 문단 + 읽는 시간
+        var h1 = main.querySelector('h1');
+        if (h1 && !main.querySelector('.doc-hero')) {
+          var hero = document.createElement('header');
+          hero.className = 'doc-hero';
+          h1.parentNode.insertBefore(hero, h1);
+          var crumb = document.querySelector('.breadcrumb-nav');
+          if (crumb) hero.appendChild(crumb);
+          var next = h1.nextElementSibling;
+          hero.appendChild(h1);
+          if (next && next.tagName === 'P' && next.textContent.length < 260 && !next.querySelector('img')) {
+            next.classList.add('lede');
+            hero.appendChild(next);
+          }
+          var chars = main.textContent.replace(/\s+/g, '').length;
+          var secs = main.querySelectorAll('h2').length;
+          var meta = document.createElement('p');
+          meta.className = 'doc-meta';
+          meta.textContent = '읽는 데 약 ' + Math.max(1, Math.round(chars / 600)) + '분' + (secs >= 2 ? ' · 꼭지 ' + secs + '개' : '');
+          hero.appendChild(meta);
+        }
+
+        // 증상·원인·해결 같은 문단 머리말 → 색 꼬리표
+        var KIND = {
+          '증상': 't-bad', '문제': 't-bad', '상황': 't-bad', '함정': 't-bad',
+          '원인': 't-why', '규명': 't-why', '추적': 't-why', '이유': 't-why', '배경': 't-why',
+          '해결': 't-fix', '처리': 't-fix', '조치': 't-fix', '결정': 't-fix',
+          '검증': 't-check', '결과': 't-check', '실험': 't-check',
+          '교훈': 't-learn', '규칙': 't-learn', '원칙': 't-learn', '핵심': 't-learn'
+        };
+        main.querySelectorAll('p > strong:first-child').forEach(function (s) {
+          if (s.previousSibling && s.previousSibling.nodeType === 3 && s.previousSibling.textContent.trim()) return;
+          var k = s.textContent.replace(/[.:]\s*$/, '').trim();
+          if (!KIND[k]) return;
+          s.textContent = k;
+          s.classList.add('tag', KIND[k]);
+          var n = s.nextSibling;
+          if (n && n.nodeType === 3) n.textContent = n.textContent.replace(/^\s*[—:.\-]\s*/, ' ');
+        });
+
+        // 화면 밖 블록은 스크롤해 들어올 때 올라오며 나타남
+        if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          var vh = window.innerHeight;
+          var io = new IntersectionObserver(function (es) {
+            es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+          }, { rootMargin: '0px 0px -8% 0px' });
+          Array.prototype.forEach.call(main.children, function (el) {
+            if (el.classList.contains('doc-hero')) return;
+            if (el.getBoundingClientRect().top > vh) { el.classList.add('rv'); io.observe(el); }
+          });
+        }
+      }
+
       var b = document.createElement('button');
       b.className = 'theme-toggle';
       b.setAttribute('aria-label', '밝게/어둡게 바꾸기');
