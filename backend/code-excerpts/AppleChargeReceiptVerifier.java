@@ -67,30 +67,6 @@ public class AppleChargeReceiptVerifier implements PlatformChargeVerifier {
         this.rootCaPath = rootCaPath;
     }
 
-    /**
-     * 실검증용 verifier(샌드박스/운영) 준비. Root CA 로드 실패해도 앱 기동은 유지하고,
-     * 충전 시점에만 에러를 낸다(전체 앱이 죽지 않도록).
-     */
-    @PostConstruct
-    void init() {
-        if (!appleVerifyEnabled) {
-            log.warn("[APPLE] apple-verify=false → 무검증(A안 스텁) 모드로 동작");
-            return;
-        }
-        try {
-            byte[] root = resourceLoader.getResource(rootCaPath).getContentAsByteArray();
-            // 샌드박스: appAppleId=null (샌드박스 JWS는 appAppleId가 없음)
-            this.sandboxVerifier = new SignedDataVerifier(
-                    Set.of(new ByteArrayInputStream(root)), bundleId, null, Environment.SANDBOX, false);
-            // 운영: appAppleId 필수
-            this.productionVerifier = new SignedDataVerifier(
-                    Set.of(new ByteArrayInputStream(root)), bundleId, appAppleId, Environment.PRODUCTION, false);
-            log.info("[APPLE] JWS 실검증 준비 완료 (bundleId={}, appAppleId={})", bundleId, appAppleId);
-        } catch (Exception e) {
-            log.error("[APPLE] 실검증 초기화 실패 — Root CA({}) 확인 필요(충전 검증 차단됨).", rootCaPath, e);
-        }
-    }
-
     @Override
     public String platform() {
         return PLATFORM;
@@ -122,6 +98,30 @@ public class AppleChargeReceiptVerifier implements PlatformChargeVerifier {
             log.error("[APPLE] JWS 검증 실패(env={}, packageId={}): {}",
                     prod ? "Production" : "Sandbox", packageId, e.getMessage());
             throw new CustomException(ErrorCode.BAD_REQUEST, "영수증 검증에 실패했습니다");
+        }
+    }
+
+    /**
+     * 실검증용 verifier(샌드박스/운영) 준비. Root CA 로드 실패해도 앱 기동은 유지하고,
+     * 충전 시점에만 에러를 낸다(전체 앱이 죽지 않도록).
+     */
+    @PostConstruct
+    void init() {
+        if (!appleVerifyEnabled) {
+            log.warn("[APPLE] apple-verify=false → 무검증(A안 스텁) 모드로 동작");
+            return;
+        }
+        try {
+            byte[] root = resourceLoader.getResource(rootCaPath).getContentAsByteArray();
+            // 샌드박스: appAppleId=null (샌드박스 JWS는 appAppleId가 없음)
+            this.sandboxVerifier = new SignedDataVerifier(
+                    Set.of(new ByteArrayInputStream(root)), bundleId, null, Environment.SANDBOX, false);
+            // 운영: appAppleId 필수
+            this.productionVerifier = new SignedDataVerifier(
+                    Set.of(new ByteArrayInputStream(root)), bundleId, appAppleId, Environment.PRODUCTION, false);
+            log.info("[APPLE] JWS 실검증 준비 완료 (bundleId={}, appAppleId={})", bundleId, appAppleId);
+        } catch (Exception e) {
+            log.error("[APPLE] 실검증 초기화 실패 — Root CA({}) 확인 필요(충전 검증 차단됨).", rootCaPath, e);
         }
     }
 

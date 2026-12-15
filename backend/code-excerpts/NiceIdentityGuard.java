@@ -19,11 +19,6 @@ package mildo.nice.service;
  */
 class NiceIdentityGuard {
 
-    // 살아있는 계정 = 미탈퇴(use_yn != 'N') AND status != WITHDRAWN
-    private boolean isLiveAccount(User user) {
-        return !"N".equals(user.getUseYn()) && !UserStatus.WITHDRAWN.equals(user.getStatus());
-    }
-
     @Transactional
     public NiceVerifyResult saveVerificationResult(String email, NiceCallbackRequest request) {
         // TODO: [동시성] verifyCallback이 내부에서 NICE HTTP를 호출 → 외부 I/O가 @Transactional 안에서
@@ -63,5 +58,10 @@ class NiceIdentityGuard {
         user.setIsVerified(true);
         // ...
         return result;
+    }
+
+    // 살아있는 계정 = 미탈퇴(use_yn != 'N') AND status != WITHDRAWN
+    private boolean isLiveAccount(User user) {
+        return !"N".equals(user.getUseYn()) && !UserStatus.WITHDRAWN.equals(user.getStatus());
     }
 }

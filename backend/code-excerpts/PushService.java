@@ -53,18 +53,6 @@ public class PushService {
     private static final int NIGHT_AD_END_HOUR = 8;    // 08:00 KST 전까지 차단(08:00부터 허용)
 
     /**
-     * 야간(21:00~08:00 KST) 광고성(MARKETING) 발송 차단 여부.
-     * 서비스성(거래·알림)은 광고가 아니므로 24시간 발송 대상(항상 false).
-     */
-    private boolean isNightAdBlocked(PushCategory category) {
-        if (category != PushCategory.MARKETING) {
-            return false;
-        }
-        int hour = LocalTime.now(KST).getHour();
-        return hour >= NIGHT_AD_START_HOUR || hour < NIGHT_AD_END_HOUR;
-    }
-
-    /**
      * 특정 사용자들에게 푸시 발송 (카테고리별 알림 설정 필터링 + 토큰별 배지).
      * sendToUser 도 같은 구조다. sendToAll 은 조회 조건만 다르고 <b>배지를 싣지 않는다</b>
      * — 유저별로 세면 전원 조회가 되기 때문이다.
@@ -88,6 +76,18 @@ public class PushService {
 
         SendResult result = sendMulticast(tokensOf(targets), title, body, data, badgesOf(targets));
         savePushLog("USERS", singleUserId(userIds), category.name(), title, body, result);
+    }
+
+    /**
+     * 야간(21:00~08:00 KST) 광고성(MARKETING) 발송 차단 여부.
+     * 서비스성(거래·알림)은 광고가 아니므로 24시간 발송 대상(항상 false).
+     */
+    private boolean isNightAdBlocked(PushCategory category) {
+        if (category != PushCategory.MARKETING) {
+            return false;
+        }
+        int hour = LocalTime.now(KST).getHour();
+        return hour >= NIGHT_AD_START_HOUR || hour < NIGHT_AD_END_HOUR;
     }
 
     private List<String> tokensOf(List<UserToken> targets) {
@@ -222,14 +222,6 @@ public class PushService {
 
     // ========== push_log 기록 ==========
 
-    /** 발송 결과 집계 홀더(내부용). */
-    private static class SendResult {
-        int requested;
-        int success;
-        int fail;
-        String errorSummary;
-    }
-
     private SendResult emptyResult() {
         return new SendResult(); // requested/success/fail=0 — 대상 0건 기록용
     }
@@ -266,5 +258,13 @@ public class PushService {
         // (실제 푸시 알림 본문에는 이모지가 그대로 나간다 — 여기 제거는 push_log 저장용일 뿐)
         String cleaned = s.replaceAll("[\\x{10000}-\\x{10FFFF}]", "");
         return cleaned.length() > max ? cleaned.substring(0, max) : cleaned;
+    }
+
+    /** 발송 결과 집계 홀더(내부용). */
+    private static class SendResult {
+        int requested;
+        int success;
+        int fail;
+        String errorSummary;
     }
 }

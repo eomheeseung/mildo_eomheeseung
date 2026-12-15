@@ -17,6 +17,9 @@ class AiDateGenerator {
     private final NotificationService notificationService;
     private final AiDateAccess access;
 
+    /** 거짓(페르소나에 없는 사실)이 섞이면 버리고 한 번 더. 두 번째도 섞이면 실패(미차감). */
+    static final int MAX_ATTEMPTS = 2;
+
     @Async
     public void generate(Long aiDateId) {
         AiDate d = aiDateRepository.findById(aiDateId).orElse(null);
@@ -48,9 +51,6 @@ class AiDateGenerator {
             fail(aiDateId, requesterId, AiDate.FAIL_AI_ERROR, false);
         }
     }
-
-    /** 거짓(페르소나에 없는 사실)이 섞이면 버리고 한 번 더. 두 번째도 섞이면 실패(미차감). */
-    static final int MAX_ATTEMPTS = 2;
 
     private Map<String, Object> generateChecked(Persona a, Persona b, int score, Long aiDateId) {
         String tone = AiDateScore.tone(score);

@@ -27,10 +27,6 @@ public final class AcquaintanceMatch {
     private AcquaintanceMatch() {
     }
 
-    static void setKey(byte[] key) {
-        keyBytes = key;
-    }
-
     /**
      * 휴대폰 번호를 {@code 010} 으로 시작하는 11자리 숫자로 맞춘다. 맞출 수 없으면 null.
      * 하이픈·공백·괄호를 빼고, {@code +82}/{@code 82} 로 시작하면 {@code 0} 으로 바꾼다.
@@ -70,6 +66,24 @@ public final class AcquaintanceMatch {
     // 이미 맺어진 매칭·진행 중인 대화는 건드리지 않는다(그건 기존 차단·신고의 일).
     // ---------------------------------------------------------------------------------------------
 
+    public static Set<Long> blockedUserIds(BlockQueries q, Long me, String myPhone, String myVerifiedPhone) {
+        Set<Long> ids = new HashSet<>(q.memberIdsBlockedBy(me));
+        // 내 번호 대조값은 저장된 칼럼이 아니라 번호에서 바로 만든다 — 기존 회원의 칼럼이 아직 비어 있을 수 있다(채우기 전).
+        Set<String> myKeys = new HashSet<>();
+        String a = keyOf(myPhone);
+        String b = keyOf(myVerifiedPhone);
+        if (a != null) myKeys.add(a);
+        if (b != null) myKeys.add(b);
+        if (!myKeys.isEmpty()) {
+            ids.addAll(q.ownerIdsBlocking(myKeys, me));
+        }
+        return ids;
+    }
+
+    static void setKey(byte[] key) {
+        keyBytes = key;
+    }
+
     /*
      * ① SELECT u.id FROM acquaintance_blocks b JOIN users u ON u.phone_key = b.phone_key
      *     WHERE b.user_id = :me AND u.id <> :me
@@ -85,20 +99,6 @@ public final class AcquaintanceMatch {
         List<Long> memberIdsBlockedBy(Long me);
 
         List<Long> ownerIdsBlocking(Set<String> myKeys, Long me);
-    }
-
-    public static Set<Long> blockedUserIds(BlockQueries q, Long me, String myPhone, String myVerifiedPhone) {
-        Set<Long> ids = new HashSet<>(q.memberIdsBlockedBy(me));
-        // 내 번호 대조값은 저장된 칼럼이 아니라 번호에서 바로 만든다 — 기존 회원의 칼럼이 아직 비어 있을 수 있다(채우기 전).
-        Set<String> myKeys = new HashSet<>();
-        String a = keyOf(myPhone);
-        String b = keyOf(myVerifiedPhone);
-        if (a != null) myKeys.add(a);
-        if (b != null) myKeys.add(b);
-        if (!myKeys.isEmpty()) {
-            ids.addAll(q.ownerIdsBlocking(myKeys, me));
-        }
-        return ids;
     }
 
     /*

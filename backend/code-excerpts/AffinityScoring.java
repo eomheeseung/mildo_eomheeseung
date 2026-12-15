@@ -25,69 +25,11 @@ import java.util.regex.Pattern;
  */
 public final class AffinityScoring {
 
-    private AffinityScoring() {}
-
     /** 응답 끝에 붙는 마커. 프롬프트에 이 형식 그대로 지시한다(구조화 응답 실패 시 폴백 경로에서만 쓰인다). */
     public static final String MARKER_FORMAT = "[[SCORE 자연스러움,호응,깊이,따뜻함]]";
 
     /** 구조화 응답(Claude tool use)의 도구명. */
     public static final String TOOL_NAME = "chat_reply";
-
-    /**
-     * 구조화 응답 스키마. 이걸 API에 실어 보내면 모델이 형식을 <b>어길 수 없다</b> —
-     * 마커처럼 "붙여달라고 부탁"하는 게 아니라 생성 자체가 제약된다.
-     *
-     * <p>{@code minimum/maximum}으로 1~5를 스키마 레벨에서 강제하므로 범위 밖 값이 원천 차단된다.
-     * 그래도 {@link Scores#clamped()}는 유지한다 — 폴백(마커) 경로에는 이 제약이 없다.</p>
-     */
-    public static Map<String, Object> replySchema() {
-        return Map.of(
-                "type", "object",
-                "properties", Map.of(
-                        "reply", Map.of(
-                                "type", "string",
-                                "description", "상대에게 보낼 대화 답변. 1~3문장. 채점 얘기는 절대 넣지 않는다."),
-                        "naturalness", axis("대화가 끊기지 않고 자연스럽게 이어졌는가"),
-                        "engagement", axis("질문과 호응이 오갔는가 (한쪽만 말하지 않았는가)"),
-                        "depth", axis("주제가 확장되거나 깊어졌는가"),
-                        "warmth", axis("감정 표현이 오갔는가")),
-                "required", List.of("reply", "naturalness", "engagement", "depth", "warmth"));
-    }
-
-    private static Map<String, Object> axis(String description) {
-        return Map.of("type", "integer", "minimum", 1, "maximum", 5, "description", description);
-    }
-
-    /**
-     * 구조화 응답 결과를 {@link ParsedReply}로 변환. 필수 필드가 없거나 타입이 어긋나면 null 반환.
-     *
-     * <p>스키마가 강제하므로 정상 경로에서는 실패하지 않지만, 방어를 남긴다 —
-     * 프로바이더가 바뀌거나 스키마 준수가 느슨한 모델이 붙을 수 있다.</p>
-     */
-    public static ParsedReply fromSchema(Map<String, Object> result) {
-        if (result == null) {
-            return null;
-        }
-        Object reply = result.get("reply");
-        if (!(reply instanceof String text) || text.isBlank()) {
-            return null;
-        }
-        Integer n = intOrNull(result.get("naturalness"));
-        Integer e = intOrNull(result.get("engagement"));
-        Integer d = intOrNull(result.get("depth"));
-        Integer w = intOrNull(result.get("warmth"));
-
-        // 본문은 있는데 점수가 빠진 경우 — 대화는 살리고 점수만 포기한다.
-        Scores scores = (n == null || e == null || d == null || w == null)
-                ? null : new Scores(n, e, d, w);
-
-        // 스키마로 받아도 모델이 본문에 마커를 흉내 낼 수 있으니 청소는 그대로 태운다.
-        return new ParsedReply(parse(text).text(), scores);
-    }
-
-    private static Integer intOrNull(Object v) {
-        return v instanceof Number num ? num.intValue() : null;
-    }
 
     /**
      * 점수 추출용 — 엄격. 4개 정수가 정확히 이 형태여야 채점으로 인정한다.
@@ -136,38 +78,54 @@ public final class AffinityScoring {
     private static final int DISPLAY_MIN = 70;
     private static final int DISPLAY_MAX = 96;
 
-    /** 4축 원점수(각 1~5). */
-    public record Scores(int naturalness, int engagement, int depth, int warmth) {
+    private AffinityScoring() {}
 
-        /** 합산 <b>전에</b> 각 축을 1~5로 자른다. LLM이 0이나 7을 주는 경우가 있다. */
-        Scores clamped() {
-            return new Scores(clamp(naturalness), clamp(engagement), clamp(depth), clamp(warmth));
-        }
-
-        private static int clamp(int v) {
-            return Math.max(AXIS_MIN, Math.min(AXIS_MAX, v));
-        }
-
-        int sum() {
-            return naturalness + engagement + depth + warmth;
-        }
-
-        /** 4축이 전부 같은 값인가. 동조가 심하면 점수가 5가지로 좁아져 루브릭 조정이 필요하다. */
-        public boolean uniform() {
-            return naturalness == engagement && engagement == depth && depth == warmth;
-        }
+    /**
+     * 구조화 응답 스키마. 이걸 API에 실어 보내면 모델이 형식을 <b>어길 수 없다</b> —
+     * 마커처럼 "붙여달라고 부탁"하는 게 아니라 생성 자체가 제약된다.
+     *
+     * <p>{@code minimum/maximum}으로 1~5를 스키마 레벨에서 강제하므로 범위 밖 값이 원천 차단된다.
+     * 그래도 {@link Scores#clamped()}는 유지한다 — 폴백(마커) 경로에는 이 제약이 없다.</p>
+     */
+    public static Map<String, Object> replySchema() {
+        return Map.of(
+                "type", "object",
+                "properties", Map.of(
+                        "reply", Map.of(
+                                "type", "string",
+                                "description", "상대에게 보낼 대화 답변. 1~3문장. 채점 얘기는 절대 넣지 않는다."),
+                        "naturalness", axis("대화가 끊기지 않고 자연스럽게 이어졌는가"),
+                        "engagement", axis("질문과 호응이 오갔는가 (한쪽만 말하지 않았는가)"),
+                        "depth", axis("주제가 확장되거나 깊어졌는가"),
+                        "warmth", axis("감정 표현이 오갔는가")),
+                "required", List.of("reply", "naturalness", "engagement", "depth", "warmth"));
     }
 
     /**
-     * 마커를 떼어낸 결과.
+     * 구조화 응답 결과를 {@link ParsedReply}로 변환. 필수 필드가 없거나 타입이 어긋나면 null 반환.
      *
-     * @param text   사용자에게 보여줄 본문. 마커 조각이 제거된 상태다.
-     * @param scores 채점 결과. <b>파싱 실패면 null</b> — 이때 호감도는 갱신하지 않고 직전 값을 유지한다.
+     * <p>스키마가 강제하므로 정상 경로에서는 실패하지 않지만, 방어를 남긴다 —
+     * 프로바이더가 바뀌거나 스키마 준수가 느슨한 모델이 붙을 수 있다.</p>
      */
-    public record ParsedReply(String text, Scores scores) {
-        public boolean scored() {
-            return scores != null;
+    public static ParsedReply fromSchema(Map<String, Object> result) {
+        if (result == null) {
+            return null;
         }
+        Object reply = result.get("reply");
+        if (!(reply instanceof String text) || text.isBlank()) {
+            return null;
+        }
+        Integer n = intOrNull(result.get("naturalness"));
+        Integer e = intOrNull(result.get("engagement"));
+        Integer d = intOrNull(result.get("depth"));
+        Integer w = intOrNull(result.get("warmth"));
+
+        // 본문은 있는데 점수가 빠진 경우 — 대화는 살리고 점수만 포기한다.
+        Scores scores = (n == null || e == null || d == null || w == null)
+                ? null : new Scores(n, e, d, w);
+
+        // 스키마로 받아도 모델이 본문에 마커를 흉내 낼 수 있으니 청소는 그대로 태운다.
+        return new ParsedReply(parse(text).text(), scores);
     }
 
     /**
@@ -237,5 +195,47 @@ public final class AffinityScoring {
     /** 저장된 원값(반올림 전)을 표시용 정수로. */
     public static int display(double affinity) {
         return Math.max(DISPLAY_MIN, Math.min(DISPLAY_MAX, (int) Math.round(affinity)));
+    }
+
+    private static Map<String, Object> axis(String description) {
+        return Map.of("type", "integer", "minimum", 1, "maximum", 5, "description", description);
+    }
+
+    private static Integer intOrNull(Object v) {
+        return v instanceof Number num ? num.intValue() : null;
+    }
+
+    /** 4축 원점수(각 1~5). */
+    public record Scores(int naturalness, int engagement, int depth, int warmth) {
+
+        /** 4축이 전부 같은 값인가. 동조가 심하면 점수가 5가지로 좁아져 루브릭 조정이 필요하다. */
+        public boolean uniform() {
+            return naturalness == engagement && engagement == depth && depth == warmth;
+        }
+
+        /** 합산 <b>전에</b> 각 축을 1~5로 자른다. LLM이 0이나 7을 주는 경우가 있다. */
+        Scores clamped() {
+            return new Scores(clamp(naturalness), clamp(engagement), clamp(depth), clamp(warmth));
+        }
+
+        int sum() {
+            return naturalness + engagement + depth + warmth;
+        }
+
+        private static int clamp(int v) {
+            return Math.max(AXIS_MIN, Math.min(AXIS_MAX, v));
+        }
+    }
+
+    /**
+     * 마커를 떼어낸 결과.
+     *
+     * @param text   사용자에게 보여줄 본문. 마커 조각이 제거된 상태다.
+     * @param scores 채점 결과. <b>파싱 실패면 null</b> — 이때 호감도는 갱신하지 않고 직전 값을 유지한다.
+     */
+    public record ParsedReply(String text, Scores scores) {
+        public boolean scored() {
+            return scores != null;
+        }
     }
 }

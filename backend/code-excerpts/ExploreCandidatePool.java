@@ -70,11 +70,6 @@ public class ExploreCandidatePool {
     /** 후보 쿼리는 「나 빼고」를 받는다 — 묶음은 모두를 담고 보는 사람은 꺼낼 때 뺀다. id 는 1부터라 0 은 아무도 아니다. */
     private static final Long NOBODY = 0L;
 
-    /** 성별 하나의 묶음. personality 는 키가 있으면 페르소나가 있는 것(값은 null 일 수 있다). */
-    record Snapshot(LocalDate day, long loadedAtNanos, List<User> users, Set<Long> ids,
-                    Map<Long, Map<String, Object>> personality, Map<Long, LocalDate> lastVisitBefore) {
-    }
-
     private final UserRepository userRepository;
     private final PersonaRepository personaRepository;
     private final UserVisitDayRepository visitRepository;
@@ -266,5 +261,10 @@ public class ExploreCandidatePool {
 
     private LocalDate today() {
         return LocalDate.now(clock.get().withZone(KST));
+    }
+
+    /** 성별 하나의 묶음. personality 는 키가 있으면 페르소나가 있는 것(값은 null 일 수 있다). */
+    record Snapshot(LocalDate day, long loadedAtNanos, List<User> users, Set<Long> ids,
+                    Map<Long, Map<String, Object>> personality, Map<Long, LocalDate> lastVisitBefore) {
     }
 }

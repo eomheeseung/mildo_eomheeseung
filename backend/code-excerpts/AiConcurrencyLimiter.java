@@ -33,8 +33,6 @@ import java.util.function.Supplier;
 @Component
 public class AiConcurrencyLimiter {
 
-    public enum Provider { CLAUDE, OPENAI }
-
     /** 이보다 오래 기다렸으면 로그를 남긴다 — 한도가 작은지 보는 근거. */
     private static final long SLOW_WAIT_LOG_MS = 1000;
 
@@ -56,13 +54,6 @@ public class AiConcurrencyLimiter {
         put(Provider.OPENAI, openai);
         log.info("[AI_LIMIT] 동시 호출 한도 claude={} openai={} maxWait={}s (0 = 제한 없음)",
                 claude, openai, maxWait.toSeconds());
-    }
-
-    private void put(Provider p, int limit) {
-        limits.put(p, Math.max(limit, 0));
-        if (limit > 0) {
-            semaphores.put(p, new Semaphore(limit, true)); // fair — 새치기가 되면 「최대 60초 대기」가 깨진다
-        }
     }
 
     /** 자리를 받아 {@code call} 을 한 번 실행하고, 성공·실패와 상관없이 자리를 돌려준다. */
@@ -101,6 +92,15 @@ public class AiConcurrencyLimiter {
         Semaphore s = semaphores.get(provider);
         return s == null ? 0 : limits.get(provider) - s.availablePermits();
     }
+
+    private void put(Provider p, int limit) {
+        limits.put(p, Math.max(limit, 0));
+        if (limit > 0) {
+            semaphores.put(p, new Semaphore(limit, true)); // fair — 새치기가 되면 「최대 60초 대기」가 깨진다
+        }
+    }
+
+    public enum Provider { CLAUDE, OPENAI }
 }
 
 /**

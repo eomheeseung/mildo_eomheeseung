@@ -31,6 +31,12 @@ public class ExploreSortPolicy {
     // 고정 시드 셔플용 큰 소수 (Knuth multiplicative hashing)
     private static final long SHUFFLE_MULTIPLIER = 2654435761L;
 
+    /** 「최근 접속」으로 볼 기간(일). 이보다 오래된 상대는 뒤로 민다 — 제외가 아니다. */
+    private static final int ACTIVE_DAYS = 30;
+
+    /** {@link #ageTier} 에서 「나이가 멀다」로 판정되는 값. */
+    private static final int AGE_TIER_FAR = 2;
+
     /**
      * [v2 탐색] 우선순위 비교자.
      * <ol>
@@ -131,9 +137,6 @@ public class ExploreSortPolicy {
         return r.getProfileImageUrl() != null && !r.getProfileImageUrl().isBlank();
     }
 
-    /** 「최근 접속」으로 볼 기간(일). 이보다 오래된 상대는 뒤로 민다 — 제외가 아니다. */
-    private static final int ACTIVE_DAYS = 30;
-
     /**
      * 최근 {@value #ACTIVE_DAYS}일 안에 접속했는가. 접속 기록이 없으면 비활성으로 본다.
      *
@@ -144,9 +147,6 @@ public class ExploreSortPolicy {
         return lastVisit != null
                 && Duration.between(lastVisit, LocalDateTime.now()).toDays() <= ACTIVE_DAYS;
     }
-
-    /** {@link #ageTier} 에서 「나이가 멀다」로 판정되는 값. */
-    private static final int AGE_TIER_FAR = 2;
 
     /** 생년월일 → 만나이. 없으면 null. */
     private Integer ageOf(LocalDate birthDate) {

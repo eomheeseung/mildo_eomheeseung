@@ -42,6 +42,8 @@ public class SignupTransactionBoundary {
     private final JwtTokenProvider jwtTokenProvider;
     private final ApplicationEventPublisher eventPublisher;
 
+    private UserRepository userRepository;
+
     SignupTransactionBoundary(TransactionTemplate txTemplate, PersonaService personaService,
                               JwtTokenProvider jwtTokenProvider, ApplicationEventPublisher eventPublisher) {
         this.txTemplate = txTemplate;
@@ -138,8 +140,6 @@ public class SignupTransactionBoundary {
     private void assertPhoneNotTaken(SignupRequest request, User existingUser) { }
     private User buildOrUpdateUser(SignupRequest request, User existingUser, SignupProfile profile) { return null; }
     private void applyIdentityVerification(User user, IdentityResult identity, User existingUser) { }
-
-    private UserRepository userRepository;
 
     // 타입 스텁 (발췌용)
     interface TransactionTemplate {

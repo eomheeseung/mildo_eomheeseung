@@ -70,6 +70,51 @@ public class TokenChargeService {
                 credit(userId, pkg, request.getPlatform(), verified.platformTransactionId(), idempotencyKey));
     }
 
+    /**
+     * 스토어 환불에 따른 베리 회수. 원 충전 거래({@code EARN_CHARGE, CHARGE, platformTransactionId})를 찾아
+     * 적립량만큼 회수({@link TokenLedgerService#clawback})한다. 이미 소진했다면 잔액이 음수(빚)가 될 수 있다.
+     *
+     * <p>대상 충전 거래가 없으면(=베리 충전이 아니거나 기록 없음) 안전하게 무시한다. 회수는 멱등이라
+     * 같은 환불 알림이 중복 도착해도 한 번만 차감된다.</p>
+     *
+     * <p><b>호출 전제:</b> 스토어 환불 알림(Apple ASSNv2 REFUND / Google voided)이 <b>서명검증을 통과</b>했고
+     * 대상 productId가 베리(berry_*)임이 확인된 상태여야 한다. platformTransactionId는 충전 시 저장한 것과
+     * 동일 형식(예 {@code "APPLE:" + transactionId})이어야 매칭된다.</p>
+     *
+     * @return 회수 거래(또는 멱등 재호출 시 기존 거래), 대상 없으면 null
+     */
+    @Transactional
+    public TokenTransaction clawbackByTransaction(String platformTransactionId) {
+        // 이미 회수한 건은 로그에 「회수」로 다시 찍지 않는다(2026-09-29). 구글 폴링은 최근 72시간 환불 목록을
+        // 매시간 다시 훑어서, 전에는 한 번만 빠진 환불이 로그엔 매시간 새로 회수된 것처럼 남았다(7/10 테스트 건 17회).
+        Optional<TokenTransaction> already = tokenTransactionRepository
+                .findByTypeAndRefTypeAndRefId(TokenTransactionType.CLAWBACK, REF_TYPE_CHARGE, platformTransactionId);
+        if (already.isPresent()) {
+            log.info("[CLAWBACK] 이미 회수된 환불 — 건너뜀: txId={}", platformTransactionId);
+            return already.get();
+        }
+        return tokenTransactionRepository
+                .findByTypeAndRefTypeAndRefId(TokenTransactionType.EARN_CHARGE, REF_TYPE_CHARGE, platformTransactionId)
+                .map(charge -> {
+                    log.info("[CLAWBACK] 베리 환불 회수: userId={}, amount={}, txId={}",
+                            charge.getUserId(), charge.getAmount(), platformTransactionId);
+                    return tokenLedgerService.clawback(charge.getUserId(), charge.getAmount(),
+                            REF_TYPE_CHARGE, platformTransactionId, "스토어 환불 회수");
+                })
+                .orElseGet(() -> {
+                    log.warn("[CLAWBACK] 환불 회수 대상 충전 거래 없음(베리 충전 아님 가능): txId={}", platformTransactionId);
+                    return null;
+                });
+    }
+
+    /** 이 스토어 거래가 이미 회수됐는가 — 폴링 집계에서 「새로 회수」와 「이미 회수」를 가르는 데 쓴다. */
+    @Transactional(readOnly = true)
+    public boolean isClawedBack(String platformTransactionId) {
+        return tokenTransactionRepository
+                .findByTypeAndRefTypeAndRefId(TokenTransactionType.CLAWBACK, REF_TYPE_CHARGE, platformTransactionId)
+                .isPresent();
+    }
+
     /** 적립과 커밋 뒤 이벤트 발행. 반드시 트랜잭션 안에서 부른다 — 밖이면 AFTER_COMMIT 리스너가 실행되지 않는다. */
     private ChargeVerifyResponse credit(Long userId, ChargePackageResponse pkg, String platform,
                                         String storeTransactionId, String idempotencyKey) {
@@ -116,50 +161,5 @@ public class TokenChargeService {
                 .paid(account.getPaidBalance())
                 .free(account.getFreeBalance())
                 .build();
-    }
-
-    /**
-     * 스토어 환불에 따른 베리 회수. 원 충전 거래({@code EARN_CHARGE, CHARGE, platformTransactionId})를 찾아
-     * 적립량만큼 회수({@link TokenLedgerService#clawback})한다. 이미 소진했다면 잔액이 음수(빚)가 될 수 있다.
-     *
-     * <p>대상 충전 거래가 없으면(=베리 충전이 아니거나 기록 없음) 안전하게 무시한다. 회수는 멱등이라
-     * 같은 환불 알림이 중복 도착해도 한 번만 차감된다.</p>
-     *
-     * <p><b>호출 전제:</b> 스토어 환불 알림(Apple ASSNv2 REFUND / Google voided)이 <b>서명검증을 통과</b>했고
-     * 대상 productId가 베리(berry_*)임이 확인된 상태여야 한다. platformTransactionId는 충전 시 저장한 것과
-     * 동일 형식(예 {@code "APPLE:" + transactionId})이어야 매칭된다.</p>
-     *
-     * @return 회수 거래(또는 멱등 재호출 시 기존 거래), 대상 없으면 null
-     */
-    @Transactional
-    public TokenTransaction clawbackByTransaction(String platformTransactionId) {
-        // 이미 회수한 건은 로그에 「회수」로 다시 찍지 않는다(2026-09-29). 구글 폴링은 최근 72시간 환불 목록을
-        // 매시간 다시 훑어서, 전에는 한 번만 빠진 환불이 로그엔 매시간 새로 회수된 것처럼 남았다(7/10 테스트 건 17회).
-        Optional<TokenTransaction> already = tokenTransactionRepository
-                .findByTypeAndRefTypeAndRefId(TokenTransactionType.CLAWBACK, REF_TYPE_CHARGE, platformTransactionId);
-        if (already.isPresent()) {
-            log.info("[CLAWBACK] 이미 회수된 환불 — 건너뜀: txId={}", platformTransactionId);
-            return already.get();
-        }
-        return tokenTransactionRepository
-                .findByTypeAndRefTypeAndRefId(TokenTransactionType.EARN_CHARGE, REF_TYPE_CHARGE, platformTransactionId)
-                .map(charge -> {
-                    log.info("[CLAWBACK] 베리 환불 회수: userId={}, amount={}, txId={}",
-                            charge.getUserId(), charge.getAmount(), platformTransactionId);
-                    return tokenLedgerService.clawback(charge.getUserId(), charge.getAmount(),
-                            REF_TYPE_CHARGE, platformTransactionId, "스토어 환불 회수");
-                })
-                .orElseGet(() -> {
-                    log.warn("[CLAWBACK] 환불 회수 대상 충전 거래 없음(베리 충전 아님 가능): txId={}", platformTransactionId);
-                    return null;
-                });
-    }
-
-    /** 이 스토어 거래가 이미 회수됐는가 — 폴링 집계에서 「새로 회수」와 「이미 회수」를 가르는 데 쓴다. */
-    @Transactional(readOnly = true)
-    public boolean isClawedBack(String platformTransactionId) {
-        return tokenTransactionRepository
-                .findByTypeAndRefTypeAndRefId(TokenTransactionType.CLAWBACK, REF_TYPE_CHARGE, platformTransactionId)
-                .isPresent();
     }
 }
