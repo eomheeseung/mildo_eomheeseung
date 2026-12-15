@@ -1,1 +1,7 @@
-<footer class="site-footer"><a href="{{ '/' | relative_url }}">← 첫 화면으로</a></footer>
+<footer class="site-footer home-card-wrap">
+  <a class="home-card" href="{{ '/' | relative_url }}">
+    <span class="hc-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>
+    <span class="hc-text"><strong>첫 화면으로</strong><small>{{ site.title }} · 한눈에 보기</small></span>
+    <i class="hc-go" aria-hidden="true">→</i>
+  </a>
+</footer>
