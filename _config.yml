@@ -37,7 +37,7 @@ defaults:
     values: { title: "백엔드 소개", nav_order: 2 }
 
   - scope: { path: "backend/docs/design/README.md" }
-    values: { title: "설계", nav_order: 3, has_children: true }
+    values: { title: "설계", nav_order: 3, has_children: true, permalink: /backend/docs/design/ }
   - scope: { path: "backend/docs/design/engineering-decisions.md" }
     values: { title: "설계 판단 — 왜 그렇게 했나", parent: "설계", nav_order: 1 }
   - scope: { path: "backend/docs/design/architecture.md" }
@@ -56,7 +56,7 @@ defaults:
     values: { title: "광고비 대시보드", parent: "설계", nav_order: 8 }
 
   - scope: { path: "backend/docs/ops/README.md" }
-    values: { title: "운영·장애", nav_order: 4, has_children: true }
+    values: { title: "운영·장애", nav_order: 4, has_children: true, permalink: /backend/docs/ops/ }
   - scope: { path: "backend/docs/ops/troubleshooting.md" }
     values: { title: "실운영 트러블슈팅", parent: "운영·장애", nav_order: 1 }
   - scope: { path: "backend/docs/ops/scale-out-readiness.md" }
