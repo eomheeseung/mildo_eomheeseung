@@ -15,6 +15,43 @@
       if (b) b.textContent = t === 'dark' ? '밝게' : '어둡게';
     }
     document.addEventListener('DOMContentLoaded', function () {
+      // 읽은 만큼 위쪽에 파란 줄
+      var bar = document.createElement('div');
+      bar.className = 'read-bar';
+      document.body.appendChild(bar);
+      var onScroll = function () {
+        var h = document.documentElement;
+        var p = h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight);
+        bar.style.transform = 'scaleX(' + Math.min(1, p) + ')';
+      };
+      window.addEventListener('scroll', onScroll, { passive: true });
+      onScroll();
+
+      // 넓은 화면에서는 오른쪽에 「이 페이지에서」 목차 (h2 가 3개 이상일 때만)
+      var hs = document.querySelectorAll('.main-content main h2[id]');
+      if (hs.length >= 3) {
+        var toc = document.createElement('nav');
+        toc.className = 'page-toc';
+        toc.setAttribute('aria-label', '이 페이지에서');
+        var html = '<p>이 페이지에서</p><ul>';
+        hs.forEach(function (h) {
+          var t = h.textContent.replace(/\s+/g, ' ').trim();
+          html += '<li><a href="#' + h.id + '" data-id="' + h.id + '">' + t.replace(/</g, '&lt;') + '</a></li>';
+        });
+        toc.innerHTML = html + '</ul>';
+        document.body.appendChild(toc);
+        var links = toc.querySelectorAll('a');
+        if ('IntersectionObserver' in window) {
+          var spy = new IntersectionObserver(function (es) {
+            es.forEach(function (e) {
+              if (!e.isIntersecting) return;
+              links.forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-id') === e.target.id); });
+            });
+          }, { rootMargin: '-20% 0px -70% 0px' });
+          hs.forEach(function (h) { spy.observe(h); });
+        }
+      }
+
       var b = document.createElement('button');
       b.className = 'theme-toggle';
       b.setAttribute('aria-label', '밝게/어둡게 바꾸기');

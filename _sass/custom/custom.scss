@@ -127,3 +127,67 @@ body {
   .main-content { animation: none; }
   html { scroll-behavior: auto; }
 }
+
+// ── 위쪽 띠: 검색 + 문서 묶음 링크 ──
+.main-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid $border-color; }
+.top-nav { display: none; padding-right: 20px; }
+@media (min-width: 50rem) { .top-nav { display: block; } }
+.top-nav ul { display: flex; align-items: center; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.top-nav li { margin: 0; }
+.top-nav li::before { content: none; }
+.top-nav a {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 14px; border-radius: 980px;
+  font-size: 14px; font-weight: 500; color: $body-text-color; text-decoration: none; background-image: none;
+  transition: background .2s, color .2s;
+  &:hover { background: rgba(127, 127, 127, .12); color: $body-heading-color; }
+  &[aria-current="page"] { background: $body-heading-color; color: $body-background-color; }
+}
+.top-nav a.gh { border: 1px solid $border-color; margin-left: 8px; }
+
+// ── 읽은 만큼 파란 줄 ──
+.read-bar {
+  position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 200;
+  background: $btn-primary-color; transform-origin: 0 50%; transform: scaleX(0);
+}
+
+// ── 제목 위 상위 묶음 (breadcrumbs) — 작은 머리말처럼 ──
+.breadcrumb-nav { margin-top: 2.2rem; }
+.breadcrumb-nav-list { font-size: 14px !important; font-weight: 600; }
+.breadcrumb-nav-list-item { color: $btn-primary-color; }
+.breadcrumb-nav-list-item a { color: $nav-child-link-color; background-image: none; }
+
+// ── 오른쪽 「이 페이지에서」 ──
+.page-toc { display: none; }
+@media (min-width: 1500px) {
+  .page-toc {
+    display: block; position: fixed; top: 110px; right: 28px; width: 220px;
+    max-height: calc(100vh - 150px); overflow-y: auto;
+    font-size: 13px; line-height: 1.45;
+    p { margin: 0 0 10px; font-weight: 700; color: $body-heading-color; font-size: 12px; letter-spacing: .02em; }
+    ul { list-style: none; margin: 0; padding: 0 0 0 12px; border-left: 1px solid $border-color; }
+    li { margin: 0; padding: 0; }
+    li::before { content: none !important; }
+    a {
+      display: block; padding: 5px 0 5px 10px; margin-left: -13px; border-left: 2px solid transparent;
+      color: $nav-child-link-color; text-decoration: none; background-image: none;
+      transition: color .2s, border-color .2s;
+      &:hover { color: $body-heading-color; }
+      &.on { color: $btn-primary-color; border-left-color: $btn-primary-color; font-weight: 600; }
+    }
+  }
+}
+
+// ── 왼쪽 목차 다듬기 ──
+.side-bar { background: $sidebar-color; }
+.site-header { border-bottom: 1px solid $border-color; }
+.nav-list .nav-list-item { font-size: 14px !important; }
+.nav-list .nav-list-item > .nav-list-link { font-weight: 500; }
+.nav-list .nav-list .nav-list-item { font-size: 13.5px !important; }
+.nav-list .nav-list .nav-list-item .nav-list-link { color: $nav-child-link-color; }
+.nav-list .nav-list .nav-list-item .nav-list-link.active { color: $body-heading-color; }
+.nav-list-expander { border-radius: 8px; }
+.site-footer { font-size: 13px !important; a { color: $nav-child-link-color; background-image: none; } }
+
+// ── 본문 맨 아래 하위 문서 목록 ──
+.main-content main > h2.text-delta { border-top: 0; font-size: 13px; letter-spacing: .04em; color: $nav-child-link-color; }

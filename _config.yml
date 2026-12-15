@@ -16,9 +16,6 @@ back_to_top: true
 back_to_top_text: "맨 위로"
 mermaid:
   version: "10.9.1"
-aux_links:
-  "GitHub 저장소": "https://github.com/eomheeseung/mildo_eomheeseung"
-
 relative_links:
   enabled: true
   collections: false

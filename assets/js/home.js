@@ -3,6 +3,19 @@
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var els = document.querySelectorAll('.fade, .rise');
 
+  // 위쪽 띠 — 내려가면 밑줄·그림자, 좁은 화면에서는 메뉴 버튼으로 펼치기
+  var gnav = document.getElementById('gnav');
+  if (gnav) {
+    var mark = function () { gnav.classList.toggle('scrolled', window.scrollY > 8); };
+    window.addEventListener('scroll', mark, { passive: true }); mark();
+    var tg = gnav.querySelector('.gnav-toggle');
+    tg.addEventListener('click', function () {
+      var open = gnav.classList.toggle('open');
+      tg.setAttribute('aria-expanded', open ? 'true' : 'false');
+      tg.setAttribute('aria-label', open ? '메뉴 닫기' : '메뉴 열기');
+    });
+  }
+
   if (reduce || !('IntersectionObserver' in window)) {
     els.forEach(function (el) { el.classList.add('in'); });
   } else {

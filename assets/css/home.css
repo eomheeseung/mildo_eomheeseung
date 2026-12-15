@@ -18,14 +18,23 @@ code { font-family: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; fon
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; border-radius: 4px; }
 
 /* 위쪽 띠 */
-.gnav { position: sticky; top: 0; z-index: 10; background: rgba(255,255,255,.8);
+.gnav { position: sticky; top: 0; z-index: 10; background: rgba(255,255,255,.78);
   backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
-  border-bottom: 1px solid rgba(0,0,0,.08); }
-.gnav-inner { max-width: 1000px; margin: 0 auto; height: 48px; padding: 0 22px; display: flex; align-items: center; justify-content: space-between; }
+  border-bottom: 1px solid transparent; transition: border-color .3s, box-shadow .3s; }
+.gnav.scrolled { border-bottom-color: rgba(0,0,0,.08); box-shadow: 0 4px 24px rgba(0,0,0,.04); }
+.gnav-inner { max-width: 1100px; margin: 0 auto; height: 56px; padding: 0 22px; display: flex; align-items: center; justify-content: space-between; }
 .gnav-logo { font-weight: 700; font-size: 18px; letter-spacing: -.02em; }
-.gnav-links { display: flex; gap: 28px; font-size: 13px; }
-.gnav-links a { color: #424245; transition: color .2s; }
-.gnav-links a:hover { color: var(--ink); }
+.gnav-links { display: flex; align-items: center; gap: 4px; }
+.gnav-links a { display: inline-flex; align-items: center; gap: 6px; padding: 8px 15px; border-radius: 980px;
+  font-size: 14px; font-weight: 500; color: #424245; transition: background .2s, color .2s; }
+.gnav-links a:hover { background: rgba(0,0,0,.06); color: var(--ink); }
+.gnav-links a.gh { margin-left: 8px; border: 1px solid var(--line); }
+.gnav-links a.gh:hover { background: var(--ink); border-color: var(--ink); color: #fff; }
+.gnav-toggle { display: none; width: 40px; height: 40px; border: 0; background: none; cursor: pointer; position: relative; }
+.gnav-toggle span { position: absolute; left: 11px; right: 11px; height: 1.5px; background: var(--ink); transition: transform .3s var(--ease), top .3s var(--ease); }
+.gnav-toggle span:first-child { top: 16px; } .gnav-toggle span:last-child { top: 23px; }
+.gnav.open .gnav-toggle span:first-child { top: 19.5px; transform: rotate(45deg); }
+.gnav.open .gnav-toggle span:last-child { top: 19.5px; transform: rotate(-45deg); }
 
 /* 공통 */
 .kicker { font-size: 17px; font-weight: 600; color: var(--sub); margin-bottom: 10px; }
@@ -182,8 +191,13 @@ code { font-family: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; fon
   .decide-grid, .agent-shots { grid-template-columns: 1fr; }
 }
 @media (max-width: 700px) {
-  .gnav-links { gap: 14px; font-size: 12px; }
-  .gnav-links li:nth-child(4) { display: none; }
+  .gnav-toggle { display: block; }
+  .gnav-links { position: absolute; top: 56px; left: 0; right: 0; flex-direction: column; align-items: stretch; gap: 0;
+    background: rgba(255,255,255,.97); padding: 8px 14px 18px; border-bottom: 1px solid var(--line);
+    opacity: 0; visibility: hidden; transform: translateY(-8px); transition: opacity .25s, transform .25s var(--ease), visibility .25s; }
+  .gnav.open .gnav-links { opacity: 1; visibility: visible; transform: none; }
+  .gnav-links a { font-size: 17px; padding: 13px 10px; border-radius: 10px; }
+  .gnav-links a.gh { margin: 8px 0 0; justify-content: center; }
   .stack-list div { grid-template-columns: 1fr; gap: 4px; }
   .rail li { flex-basis: 78vw; }
 }
