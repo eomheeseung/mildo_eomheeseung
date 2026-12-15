@@ -12,7 +12,7 @@ plugins:
 color_scheme: mildo
 search_enabled: true
 heading_anchors: true
-back_to_top: true
+back_to_top: false
 back_to_top_text: "맨 위로"
 mermaid:
   version: "10.9.1"

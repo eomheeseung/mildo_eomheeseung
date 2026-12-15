@@ -408,3 +408,16 @@ html.is-dark .top-nav a { color: #d1d1d6; }
   .top-nav .has-sub::after { display: none; }
   .top-nav .sub a { font-size: 15px; padding: 10px; white-space: normal; }
 }
+
+// ── 맨 위로 (밝게/어둡게 버튼 위) ──
+.to-top {
+  position: fixed; right: 20px; bottom: 68px; z-index: 100; width: 44px; height: 44px; border-radius: 50%;
+  border: 0; background: rgba(29, 29, 31, .82); color: #fff; cursor: pointer; display: grid; place-items: center;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .18);
+  opacity: 0; visibility: hidden; transform: translateY(10px); transition: opacity .25s, transform .3s, visibility .25s, background .2s;
+  &.on { opacity: 1; visibility: visible; transform: none; }
+  &:hover { background: #000; }
+}
+html.is-dark .to-top { background: rgba(245, 245, 247, .9); color: #1d1d1f; }
+// 테마의 본문 끝 「맨 위로」 글자 링크는 버튼과 겹치니 뺀다
+.main-content .back-to-top, #back-to-top { display: none; }
