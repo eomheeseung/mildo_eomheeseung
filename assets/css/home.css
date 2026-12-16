@@ -272,6 +272,8 @@ code { font-family: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; fon
   .has-sub.open .sub-toggle i { transform: rotate(-135deg); top: 20px; }
   .gnav-links .sub { position: static; transform: none; opacity: 1; visibility: visible; box-shadow: none; background: none; min-width: 0; width: 100%; padding: 0 0 8px 12px; display: none; max-height: none; }
   .gnav-links .has-sub.open .sub { display: block; }
+  /* 데스크톱의 hover·focus 펼침 규칙(translate -50%)이 모바일에서 탭(focus)으로 걸려 하위 메뉴가 왼쪽으로 밀리던 것 */
+  .gnav-links .has-sub:hover .sub, .gnav-links .has-sub:focus-within .sub { transform: none; }
   .gnav-links .has-sub::after { display: none; }
   .gnav-links .sub a { font-size: 15px; padding: 10px 10px; white-space: normal; }
 }
