@@ -28,7 +28,8 @@
       window.addEventListener('scroll', onScroll, { passive: true });
       onScroll();
 
-      // 넓은 화면에서는 오른쪽에 「이 페이지에서」 목차 (h2 가 3개 이상일 때만)
+      // 「이 페이지에서」 목차 (h2 가 3개 이상일 때만). 넓은 화면은 오른쪽에 고정,
+      // 좁은 화면은 오른쪽 아래 「목차」 버튼으로 연다(맨 위로 버튼 바로 위). 제목은 「—」 앞만 — 목록이 짧아야 찾는다
       var hs = document.querySelectorAll('.main-content main h2[id]');
       if (hs.length >= 3) {
         var toc = document.createElement('nav');
@@ -37,11 +38,28 @@
         var html = '<p>이 페이지에서</p><ul>';
         hs.forEach(function (h) {
           var t = h.textContent.replace(/\s+/g, ' ').trim();
+          var cut = t.indexOf(' — ');
+          if (cut > 0) t = t.slice(0, cut);
           html += '<li><a href="#' + h.id + '" data-id="' + h.id + '">' + t.replace(/</g, '&lt;') + '</a></li>';
         });
         toc.innerHTML = html + '</ul>';
+        toc.id = 'page-toc';
         document.body.appendChild(toc);
         var links = toc.querySelectorAll('a');
+        var fab = document.createElement('button');
+        fab.type = 'button'; fab.className = 'toc-fab';
+        fab.setAttribute('aria-label', '이 페이지 목차'); fab.setAttribute('aria-controls', 'page-toc'); fab.setAttribute('aria-expanded', 'false');
+        fab.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+        document.body.appendChild(fab);
+        var setOpen = function (open) {
+          toc.classList.toggle('open', open);
+          fab.setAttribute('aria-expanded', open ? 'true' : 'false');
+          if (open) { var cur = toc.querySelector('a.on'); if (cur) cur.scrollIntoView({ block: 'nearest' }); }
+        };
+        fab.addEventListener('click', function (e) { e.stopPropagation(); setOpen(!toc.classList.contains('open')); });
+        links.forEach(function (a) { a.addEventListener('click', function () { setOpen(false); }); });
+        document.addEventListener('click', function (e) { if (toc.classList.contains('open') && !toc.contains(e.target)) setOpen(false); });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
         if ('IntersectionObserver' in window) {
           var spy = new IntersectionObserver(function (es) {
             es.forEach(function (e) {

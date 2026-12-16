@@ -178,6 +178,34 @@ body {
   }
 }
 
+// 좁은 화면 — 오른쪽 아래 「목차」 버튼(맨 위로 바로 위)으로 같은 목록을 띄운다
+.toc-fab {
+  position: fixed; right: 20px; bottom: 122px; z-index: 100; width: 44px; height: 44px; border-radius: 50%;
+  border: 0; background: rgba(29, 29, 31, .82); color: #fff; cursor: pointer; display: grid; place-items: center;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .18); transition: background .2s;
+  &:hover, &[aria-expanded="true"] { background: #000; }
+}
+html.is-dark .toc-fab { background: rgba(245, 245, 247, .9); color: #1d1d1f; }
+@media (max-width: 1499px) {
+  .page-toc.open {
+    display: block; position: fixed; right: 20px; bottom: 176px; z-index: 101;
+    width: min(340px, calc(100vw - 40px)); max-height: min(60vh, 520px); overflow-y: auto;
+    padding: 16px 18px 12px; border-radius: 18px; background: $body-background-color;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, .22), 0 0 0 1px rgba(0, 0, 0, .06);
+    font-size: 14px; line-height: 1.45;
+    p { margin: 0 0 10px; font-weight: 700; color: $body-heading-color; font-size: 12px; letter-spacing: .02em; }
+    ul { list-style: none; margin: 0; padding: 0 0 0 12px; border-left: 1px solid $border-color; }
+    li { margin: 0; padding: 0; }
+    li::before { content: none !important; }
+    a {
+      display: block; padding: 7px 0 7px 10px; margin-left: -13px; border-left: 2px solid transparent;
+      color: $nav-child-link-color; text-decoration: none; background-image: none;
+      &.on { color: $btn-primary-color; border-left-color: $btn-primary-color; font-weight: 600; }
+    }
+  }
+}
+@media (min-width: 1500px) { .toc-fab { display: none; } }
+
 // ── 왼쪽 목차 다듬기 ──
 .side-bar { background: $sidebar-color; }
 .site-header { border-bottom: 1px solid $border-color; }
