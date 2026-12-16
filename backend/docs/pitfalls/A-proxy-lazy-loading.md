@@ -21,6 +21,9 @@ for (ActivityLog log : logs) {
 `@ManyToOne(fetch = LAZY)`라 `user`는 **프록시**입니다. 실제로 값을 건드리는 순간
 그때야 조회가 나갑니다. 목록이 20건이면 **1 + 20 = 21번**입니다.
 
+`fetch = LAZY` 는 **직접 적어야** 합니다. JPA 기본은 `@ManyToOne`·`@OneToOne` 이 **즉시 로딩(EAGER)**, `@OneToMany`·`@ManyToMany` 만 지연 로딩입니다.
+EAGER 로 두면 목록 조회(JPQL)에서 연관을 따로 하나씩 읽어 **안 건드려도 N+1** 이 나고, 막을 자리도 없습니다. 밀도는 `@ManyToOne` 48곳 전부 LAZY 를 적었습니다.
+
 무서운 점은 **개발 중에는 안 보인다**는 것입니다. 로컬 데이터가 3건이면 4번이라
 눈에 안 띄고, 운영에서 수백 건이 되면 그때 터집니다.
 
