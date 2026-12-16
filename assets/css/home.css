@@ -91,6 +91,8 @@ code { font-family: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; fon
 .panel-big p { font-size: clamp(44px, 6vw, 72px); font-weight: 700; letter-spacing: -.04em; line-height: 1.1; }
 .panel-big small { font-size: .32em; font-weight: 600; color: var(--sub); letter-spacing: 0; }
 .panel-big .before { color: #a1a1a6; text-decoration: line-through; text-decoration-thickness: 3px; }
+/* 큰 글씨의 취소선이 작은 글씨에선 아래로 지나가 밑줄처럼 보였다 — 작은 글씨는 제 높이에 따로 긋는다(inline-block 이면 부모 선이 안 내려온다) */
+.panel-big .before small { display: inline-block; text-decoration: line-through; text-decoration-thickness: 2px; }
 .panel-big .arrow { font-size: 28px; color: #c7c7cc; margin: 6px 0; }
 .panel-big .after { color: var(--ink); }
 .story-foot { max-width: 1000px; margin: 50px auto 0; }
