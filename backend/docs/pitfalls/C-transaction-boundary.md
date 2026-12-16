@@ -157,13 +157,50 @@ rollback-only 가 되고 catch 에 닿기 전에 **프록시가 커밋하며 예
 **ThreadLocal** 은 「스레드마다 따로 있는 전역 변수」입니다. 같은 스레드 안이면 어디서든 꺼내 쓸 수 있어서, 메서드마다
 파라미터로 넘기지 않아도 되는 값을 담습니다. Spring 이 이걸 많이 씁니다.
 
+**스레드를 만드는 게 아니라, 지금 돌고 있는 스레드에 값을 붙이는 것**입니다. 값은 `ThreadLocal` 객체 안이 아니라 **각 스레드가 들고 있는
+전용 지도**에 「이 ThreadLocal → 값」으로 적힙니다. 그래서 `ThreadLocal` 은 보통 `static` 하나로 두고(지도의 열쇠), 값은 스레드 수만큼 따로입니다.
+
+```
+private static final ThreadLocal<Long> currentUserId     ← 열쇠. 앱 전체에 하나
+
+스레드 7번의 지도  { currentUserId → 59 }    ← 7번에서 set(59)
+스레드 8번의 지도  { currentUserId → 64 }    ← 8번에서 set(64)
+스레드 9번의 지도  { }                        ← set 한 적 없음 → get() 은 null
+```
+
+| 호출 | 하는 일 |
+|---|---|
+| `set(v)` | **지금 스레드**의 지도에 적는다 — 붙는 시점은 여기 |
+| `get()` | **지금 스레드**의 지도에서 읽기만 한다. 다른 스레드가 넣은 값은 볼 수 없다 |
+| `remove()` | 지금 스레드의 지도에서 지운다 |
+
+**생명주기는 붙은 스레드와 같습니다.** 스레드가 끝나면 지도째 버려져 GC 가 값까지 치웁니다. 문제는 서버 스레드가 대부분 **풀**이라
+끝나지 않는다는 것 — 그러면 값도 계속 남아, 그 스레드를 다음에 받은 작업이 **앞 사람의 값**을 꺼냅니다. 그래서 넣었으면 직접 지웁니다(아래 ③).
+밀도는 톰캣 요청과 `@Async` 가 **작업마다 새 가상 스레드**(`spring.threads.virtual.enabled`, `newVirtualThreadPerTaskExecutor`)라 재사용으로
+섞일 일이 없지만, 스케줄러는 **플랫폼 스레드 풀**(C-7)이라 재사용합니다.
+
 | 담긴 것 | 꺼내는 곳 |
 |---|---|
 | 지금 트랜잭션·DB 연결 | `@Transactional`, 리포지토리 (B-1 의 「같은 트랜잭션에 참여」가 이걸로 된다) |
 | 로그인한 사용자 (`SecurityContext`) | `SecurityContextHolder.getContext()` |
 | 지금 요청 (`HttpServletRequest`) | `RequestContextHolder`, 밀도의 `RequestUtils.getCurrentIp()` |
 
-`@Async` 로 스레드가 바뀌는 순간 **이 중 아무것도 따라가지 않습니다.**
+**요청 스레드에는 누가 채우고 비우나 — 로그인 정보의 경우.** HTTP 요청 하나는 처음부터 끝까지 한 스레드에서 돕니다.
+
+```
+요청 → 스레드 배정
+  └─ JwtAuthenticationFilter (OncePerRequestFilter — 요청당 한 번)
+       토큰 검증 통과 → SecurityContextHolder.getContext().setAuthentication(...)   ← 이 스레드에 「회원 59」
+  └─ 컨트롤러: @AuthenticationPrincipal UserDetails → 스프링이 위 값을 꺼내 파라미터로 넣어 줌
+  └─ 서비스·리포지토리: 이메일·id 를 파라미터로 받음
+응답 → 시큐리티 필터 체인이 컨텍스트를 비움
+```
+
+밀도는 `@RestController` 67개 중 로그인이 필요한 57개가 `@AuthenticationPrincipal`(254곳)로 **입구에서 한 번** 받고, 아래로는 값으로 넘깁니다.
+중간 계층에서 `SecurityContextHolder` 를 직접 읽는 곳은 둘 — 방문일 기록 인터셉터(요청 스레드라 안전)와 아래 ① 의 AI 사용 로그뿐입니다.
+
+`@Async` 로 스레드가 바뀌는 순간 **이 중 아무것도 따라가지 않습니다.** 비동기 스레드는 HTTP 요청이 아니라 필터를 지난 적이 없고,
+아무도 그 스레드의 지도에 값을 적지 않았기 때문입니다.
 
 - 트랜잭션이 없으니 `@Transactional` 이 **새 트랜잭션을 엽니다.** `REQUIRED` 여도 참여할 부모가 없습니다.
 - 요청 정보가 없으니 `RequestUtils.getCurrentIp()` 가 **null** 입니다.
@@ -225,6 +262,23 @@ id 를 넘겨도 호출자가 **아직 커밋 전**이면 비동기 쪽에서 �
 | **값을 파라미터로 넘긴다** | 기본. 위 ②처럼 필요한 값만 뽑아서 |
 | `TaskDecorator` 로 복사 | 로그 추적값(MDC)·로그인 정보처럼 「모든 비동기 작업에 늘」 필요할 때 |
 | 요청 객체째 넘기지 않는다 | `HttpServletRequest` 는 응답이 끝나면 **재활용**된다 — 비동기 쪽이 늦게 읽으면 다른 요청의 값이 보일 수 있다. 값을 뽑아서 넘긴다 |
+
+**직접 ThreadLocal 을 쓴다면 — 해제를 사람에게 맡기지 않는다.** ThreadLocal 은 파일·커넥션처럼 「빌렸으면 돌려줘야 하는」 자원입니다.
+위 ③의 `try-finally` 는 빠뜨리면 조용히 틀립니다. 해제를 구조로 보장하는 쪽으로 옮겨 갑니다.
+
+```java
+// ① try-finally — 지금 밀도 AI 클라이언트. remove 를 빠뜨리면 다음 작업에 섞인다
+set(userId); try { ... } finally { remove(); }
+
+// ② try-with-resources 로 감싸기 — 블록을 나가면 close() 가 remove() 를 부른다
+try (var scope = UserIdScope.open(userId)) { ... }
+
+// ③ ScopedValue — 값이 블록 범위에만 존재. remove 도 set 도 없다(Java 21 미리보기, 25 정식)
+ScopedValue.where(USER_ID, userId).run(() -> { ... USER_ID.get() ... });
+```
+
+다만 비즈니스 값이라면 **처음부터 파라미터로 넘기는 게** 가장 단순합니다. 비동기에서도 따라가고, 빠뜨리면 컴파일 단계에서 드러납니다.
+ThreadLocal 은 트랜잭션·인증처럼 **프레임워크가 모든 계층에 걸쳐, 입구와 출구가 정해진 한 곳에서 관리하는 문맥**에 맞는 도구입니다.
 
 가상 스레드에서도 ThreadLocal 은 똑같이 동작합니다. 다만 스레드가 수십만 개가 될 수 있어 **무거운 객체를 ThreadLocal 에 캐시**하는 습관은
 메모리를 그만큼 씁니다. 그 대안으로 나온 것이 `ScopedValue` 입니다(Java 21 에서는 미리보기 기능).
