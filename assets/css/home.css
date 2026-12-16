@@ -140,6 +140,7 @@ code { font-family: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; fon
 /* 모니터링 화면 두 장 — 넓으면 나란히, 좁으면 위아래 */
 .ops-shots { max-width: 1100px; margin: 64px auto 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; }
 .ops-shots figure { margin: 0; min-width: 0; }
+.ops-shots figure.wide { grid-column: 1 / -1; }
 .ops-shots img { display: block; width: 100%; height: auto; border-radius: 14px; box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 20px 50px rgba(0,0,0,.5); }
 .ops-shots figcaption { margin-top: 12px; font-size: 14px; color: #86868b; }
 @media (max-width: 700px) { .ops-shots { grid-template-columns: minmax(0, 1fr); margin-top: 44px; } }
