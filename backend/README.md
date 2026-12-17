@@ -116,24 +116,27 @@ DB 스키마 설계, 결제/재화 시스템, 본인인증·회원가입 게이�
 ## 아키텍처 한눈에
 
 ```
-[모바일 앱 / 관리자 웹]
-        │  REST (JWT)
+[Mobile app / Admin web]
+        │  REST (JWT) · WebSocket (STOMP)
         ▼
-┌─────────────────────────────────────────────┐
-│               Spring Boot (Java 21)          │
+┌──────────────────────────────────────────────┐
+│             Spring Boot (Java 21)            │
 │                                              │
-│  auth ── nice(본인인증) ── agreement(약관)    │
-│  persona(AI 페르소나) ── explore/match       │
-│  token(베리 원장·결제·환불)                   │
-│  referral(초대) ── notification              │
-│  adspend(광고비 집계) ── admin(관리자)        │
+│  auth ── nice ── agreement                   │
+│  persona ── explore / match ── randomtalk    │
+│  token (berry ledger · IAP · refund)         │
+│  chat ── talk (STOMP) ── feed                │
+│  notification ── adspend ── admin            │
 │                                              │
-│  ai/client ─ Claude / OpenAI 추상화          │
-└───────┬───────────────┬─────────────┬────────┘
+│  ai/client ── Claude / OpenAI                │
+└───────┬───────────────┬─────────────┬───────┘
         │               │             │
-   MariaDB         외부 결제/인증    외부 API
-                   Apple·Google·NICE  AI·Ads·AppsFlyer
+     MariaDB      Apple · Google  Claude · OpenAI
+                  NICE            Ads · AppsFlyer
 ```
+
+- `nice` 본인인증 · `agreement` 약관 · `persona` AI 페르소나 · `token` 베리 원장(결제·환불) · `randomtalk` 랜덤TALK · `talk` 밀도톡(공개 채팅) · `adspend` 광고비 집계
+- 아래쪽 셋은 DB · 결제와 본인인증 · AI와 광고 API
 
 도메인별 패키지로 분리하고, 외부 연동(AI·결제·광고)은 각 도메인의 `client`/`service`로 캡슐화했습니다.
 
