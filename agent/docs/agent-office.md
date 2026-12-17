@@ -43,21 +43,22 @@
 ## 2. 전체 구조
 
 ```
-┌──────────────── Mac mini (에이전트 러너, 사무실 랜) ─────────────────┐
-│                                                                      │
-│  역할별 일꾼(worker.sh) ── claude -p ──▶ Claude 세션(pm·be·be2·qa·fe·fe2·qafe)
-│        │ busy-<역할> 잠금 파일                │ 훅(이벤트)             │
-│        ▼                                     ▼                       │
-│  ~/work/locks/                     claude-office 백엔드(FastAPI, 127.0.0.1:8000)
-│                                       ├ visualizer.db  ← 세션 이벤트  │
-│                                       ├ mildo_office.py  (우리 패치)  │
-│                                       │   /api/v1/mildo/office    누가·무엇을
-│                                       │   /api/v1/mildo/servers   운영 상태 ──┐
-│                                       │   /api/v1/mildo/accounts/usage 사용량│
-│                                       └ mildo_office.html (Three.js 3D)      │
-└──────────────────────────────────────────────────────────────────────│───┘
-                                                                       │ 사설망
-                             ┌──────── 모니터링 서버(사무실 PC) ◀─────┘
+┌──────────────── Mac mini (에이전트 러너, 사무실 랜) ──────────────────────────────────┐
+│                                                                                       │
+│  역할별 일꾼(worker.sh) ── claude -p ──▶ Claude 세션(pm·be·be2·qa·fe·fe2·qafe)        │
+│        │ busy-<역할> 잠금 파일       │ 훅(이벤트)                                     │
+│        ▼                             ▼                                                │
+│  ~/work/locks/                     claude-office 백엔드(FastAPI, 127.0.0.1:8000)      │
+│                                       ├ visualizer.db  ← 세션 이벤트                  │
+│                                       ├ mildo_office.py  (우리 패치)                  │
+│                                       │   /api/v1/mildo/office    누가·무엇을         │
+│                                       │   /api/v1/mildo/servers   운영 상태 ───────┐  │
+│                                       │   /api/v1/mildo/accounts/usage 사용량      │  │
+│                                       └ mildo_office.html (Three.js 3D)            │  │
+│                                                                                    │  │
+└────────────────────────────────────────────────────────────────────────────────────┼──┘
+                                                                                     │ 사설망
+                             ┌──────── 모니터링 서버(사무실 PC) ◀────────────────────┘
                              │  Prometheus · Loki · Uptime Kuma · Grafana
                              └──────── ◀── 운영 서버의 수집기(Alloy)가 push
 ```

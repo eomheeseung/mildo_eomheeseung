@@ -129,8 +129,8 @@ DB 스키마 설계, 결제/재화 시스템, 본인인증·회원가입 게이�
 │  notification ── adspend ── admin            │
 │                                              │
 │  ai/client ── Claude / OpenAI                │
-└───────┬───────────────┬─────────────┬───────┘
-        │               │             │
+└───────┬───────────────┬──────────────┬───────┘
+        │               │              │
      MariaDB      Apple · Google  Claude · OpenAI
                   NICE            Ads · AppsFlyer
 ```

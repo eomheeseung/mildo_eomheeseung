@@ -16,7 +16,7 @@ mildo 프론트엔드는 **React Native + Expo (Expo Router)** 기반으로, **�
    (네이티브 앱)        (바이럴/체험)        (/admin, 웹 전용)
         │                 │                  │
         └── 공통 API 레이어(axios) ── 인터셉터 · 통일 envelope ──┐
-                                                              ▼
+                                                                 ▼
                                             base URL = 런타임 해석(env.ts)
                                          웹: 브라우징 도메인 추종 / 네이티브: 빌드 값
 ```
