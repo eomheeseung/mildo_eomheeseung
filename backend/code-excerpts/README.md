@@ -72,3 +72,7 @@
 2. `AppleChargeReceiptVerifier` — 돈을 다루는 검증 로직(오프라인 JWS)
 3. `TokenRewardEventListener` + `CiHasher` — "사람 단위 멱등"이라는 판단
 4. `ReferralService` — 위 멱등 개념을 어뷰징 방지에 응용
+
+---
+
+열람용으로 공개한 자료입니다. 문서·코드·이미지의 무단 복제·배포·상업적 이용을 금합니다.
